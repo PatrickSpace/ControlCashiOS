@@ -1,0 +1,5 @@
+CONTROL_CASH_FUNCTIONS_REGION = us-central1
+GMAIL_POLL_INTERVAL_SECONDS = 900
+GMAIL_IMPORT_MAX_RESULTS = 25
+GMAIL_DEFAULT_QUERY = newer_than:30d (tarjeta OR compra OR consumo OR cargo OR VISA OR Mastercard OR soles)
+GMAIL_READONLY_SCOPE = https:/$()/www.googleapis.com/auth/gmail.readonly

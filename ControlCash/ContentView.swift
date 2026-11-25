@@ -12,6 +12,10 @@ struct ContentView: View {
     @StateObject private var authViewModel = AuthViewModel()
     @StateObject private var catalogsViewModel = CatalogsViewModel()
     @StateObject private var transactionsViewModel = TransactionsViewModel()
+    @StateObject private var gmailViewModel = GmailViewModel()
+    @StateObject private var quickPaymentModel = QuickPaymentViewModel()
+    @State private var quickPaymentRequested = false
+    @State private var showsQuickPayment = false
     @State private var editorContext: TransactionEditorContext?
     @State private var transactionToDelete: Transaction?
 
@@ -55,18 +59,33 @@ struct ContentView: View {
         .onChange(of: authViewModel.user?.uid) { _, userId in
             handleSessionChange(userId)
         }
+        .onChange(of: authViewModel.isResolvingSession) { _, _ in
+            presentRequestedQuickPayment()
+        }
+        .onOpenURL { url in
+            guard QuickPaymentRoute.matches(url) else { return }
+            openQuickPayment()
+        }
+        .sheet(isPresented: $showsQuickPayment) {
+            QuickPaymentView(model: quickPaymentModel, catalogs: catalogsViewModel)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     private var appTabs: some View {
         TabView {
             homeTab
+            transactionsTab
+            spendingTab
+            emailsTab
+            settingsTab
             cardsTab
             budgetsTab
-            transactionsTab
             accountsTab
         }
         .tint(.controlAccent)
-        .sheet(item: $editorContext) { context in
+        .sheet(item: $editorContext, onDismiss: presentRequestedQuickPayment) { context in
             TransactionEditorView(
                 context: context,
                 accounts: accounts,
@@ -140,6 +159,24 @@ struct ContentView: View {
         }
     }
 
+    private var spendingTab: some View {
+        NavigationStack {
+            SpendingScreen(
+                transactions: transactions,
+                categories: categories,
+                cards: cards,
+                isLoading: transactionsViewModel.isLoading ||
+                    !catalogsViewModel.areCardsLoaded || !catalogsViewModel.areCategoriesLoaded,
+                errorMessage: transactionsViewModel.errorMessage ?? catalogsViewModel.errorMessage
+            )
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .tabItem {
+            Label("Consumo", systemImage: "chart.bar.xaxis")
+        }
+    }
+
     private var budgetsTab: some View {
         NavigationStack {
             BudgetsScreen(
@@ -167,6 +204,32 @@ struct ContentView: View {
         }
         .tabItem {
             Label("Cuentas", systemImage: "wallet.pass")
+        }
+    }
+
+    private var emailsTab: some View {
+        NavigationStack {
+            GmailScreen(
+                viewModel: gmailViewModel,
+                authViewModel: authViewModel,
+                accounts: accounts,
+                cards: cards,
+                categories: categories
+            )
+        }
+        .tabItem {
+            Label("Correos", systemImage: "envelope.badge")
+        }
+    }
+
+    private var settingsTab: some View {
+        NavigationStack {
+            SettingsScreen(catalogsViewModel: catalogsViewModel,
+                           quickPaymentModel: quickPaymentModel,
+                           onQuickPayment: openQuickPayment)
+        }
+        .tabItem {
+            Label("Configuración", systemImage: "gearshape")
         }
     }
 
@@ -217,13 +280,36 @@ struct ContentView: View {
     }
 
     private func handleSessionChange(_ userId: String?) {
+        showsQuickPayment = false
+        quickPaymentModel.setSession(userId)
         if let userId {
             transactionsViewModel.startListening(userId: userId)
             catalogsViewModel.startListening(userId: userId)
+            Task { await gmailViewModel.refreshConnection() }
         } else {
             transactionsViewModel.stopListening()
             catalogsViewModel.stopListening()
+            gmailViewModel.reset()
         }
+        presentRequestedQuickPayment()
+    }
+
+    private func openQuickPayment() {
+        guard !showsQuickPayment else { return }
+        quickPaymentRequested = true
+        if editorContext != nil {
+            editorContext = nil
+        } else {
+            presentRequestedQuickPayment()
+        }
+    }
+
+    private func presentRequestedQuickPayment() {
+        guard quickPaymentRequested, !authViewModel.isResolvingSession,
+              authViewModel.user != nil, editorContext == nil else { return }
+        quickPaymentRequested = false
+        quickPaymentModel.clearReceipt()
+        showsQuickPayment = true
     }
 
 }

@@ -12,10 +12,44 @@
 		6E15FA922FC7D0000085126B /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA982FC7D0000085126B /* FirebaseFirestore */; };
 		6E15FA932FC7D0000085126B /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA992FC7D0000085126B /* GoogleSignIn */; };
 		6E15FA9A2FC7D0000085126B /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA9B2FC7D0000085126B /* FirebaseFunctions */; };
+		CC0000000000000000000001 /* ControlCashWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000002 /* ControlCashWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CC0000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6E15FA7A2FC7C0600085126B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC0000000000000000000004;
+			remoteInfo = ControlCashWidgets;
+		};
+		CC0000000000000000000021 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6E15FA7A2FC7C0600085126B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6E15FA812FC7C0600085126B;
+			remoteInfo = ControlCash;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CC0000000000000000000005 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CC0000000000000000000001 /* ControlCashWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		6E15FA822FC7C0600085126B /* ControlCash.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ControlCash.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000002 /* ControlCashWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ControlCashWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000020 /* ControlCashTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ControlCashTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -26,6 +60,13 @@
 			);
 			target = 6E15FA812FC7C0600085126B /* ControlCash */;
 		};
+		CC0000000000000000000006 /* Exceptions for "ControlCashWidgets" folder in "ControlCashWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CC0000000000000000000004 /* ControlCashWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -35,6 +76,24 @@
 				6E15FA952FC7CFDC0085126B /* Exceptions for "ControlCash" folder in "ControlCash" target */,
 			);
 			path = ControlCash;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000007 /* ControlCashWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CC0000000000000000000006 /* Exceptions for "ControlCashWidgets" folder in "ControlCashWidgets" target */,
+			);
+			path = ControlCashWidgets;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000008 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000022 /* ControlCashTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ControlCashTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -52,6 +111,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CC0000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000023 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -59,6 +132,9 @@
 			isa = PBXGroup;
 			children = (
 				6E15FA842FC7C0600085126B /* ControlCash */,
+				CC0000000000000000000007 /* ControlCashWidgets */,
+				CC0000000000000000000008 /* Shared */,
+				CC0000000000000000000022 /* ControlCashTests */,
 				6E15FA832FC7C0600085126B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -67,6 +143,8 @@
 			isa = PBXGroup;
 			children = (
 				6E15FA822FC7C0600085126B /* ControlCash.app */,
+				CC0000000000000000000002 /* ControlCashWidgets.appex */,
+				CC0000000000000000000020 /* ControlCashTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -81,13 +159,16 @@
 				6E15FA7E2FC7C0600085126B /* Sources */,
 				6E15FA7F2FC7C0600085126B /* Frameworks */,
 				6E15FA802FC7C0600085126B /* Resources */,
+				CC0000000000000000000005 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CC000000000000000000000C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				6E15FA842FC7C0600085126B /* ControlCash */,
+				CC0000000000000000000008 /* Shared */,
 			);
 			name = ControlCash;
 			packageProductDependencies = (
@@ -100,6 +181,48 @@
 			productName = ControlCash;
 			productReference = 6E15FA822FC7C0600085126B /* ControlCash.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CC0000000000000000000004 /* ControlCashWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC000000000000000000000D /* Build configuration list for PBXNativeTarget "ControlCashWidgets" */;
+			buildPhases = (
+				CC000000000000000000000B /* Sources */,
+				CC0000000000000000000009 /* Frameworks */,
+				CC000000000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CC0000000000000000000007 /* ControlCashWidgets */,
+				CC0000000000000000000008 /* Shared */,
+			);
+			name = ControlCashWidgets;
+			productName = ControlCashWidgets;
+			productReference = CC0000000000000000000002 /* ControlCashWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		CC0000000000000000000027 /* ControlCashTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0000000000000000000028 /* Build configuration list for PBXNativeTarget "ControlCashTests" */;
+			buildPhases = (
+				CC0000000000000000000025 /* Sources */,
+				CC0000000000000000000023 /* Frameworks */,
+				CC0000000000000000000024 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC0000000000000000000026 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CC0000000000000000000022 /* ControlCashTests */,
+			);
+			name = ControlCashTests;
+			productName = ControlCashTests;
+			productReference = CC0000000000000000000020 /* ControlCashTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -135,12 +258,28 @@
 			projectRoot = "";
 			targets = (
 				6E15FA812FC7C0600085126B /* ControlCash */,
+				CC0000000000000000000004 /* ControlCashWidgets */,
+				CC0000000000000000000027 /* ControlCashTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		6E15FA802FC7C0600085126B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC000000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000024 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -157,7 +296,35 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CC000000000000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000025 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CC000000000000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = CC0000000000000000000004 /* ControlCashWidgets */;
+			targetProxy = CC0000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		CC0000000000000000000026 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6E15FA812FC7C0600085126B /* ControlCash */;
+			targetProxy = CC0000000000000000000021 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		6E15FA8B2FC7C0620085126B /* Debug */ = {
@@ -290,7 +457,6 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ControlCash/Info.plist;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "ControlCash usa el micrófono para registrar transacciones dictadas por voz.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -337,7 +503,6 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ControlCash/Info.plist;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "ControlCash usa el micrófono para registrar transacciones dictadas por voz.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -370,6 +535,98 @@
 			};
 			name = Release;
 		};
+		CC000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R4DALBQGQZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ControlCashWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pago rápido";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "boxell.Control-Cash.QuickPayment";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CC000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R4DALBQGQZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ControlCashWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pago rápido";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "boxell.Control-Cash.QuickPayment";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CC0000000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R4DALBQGQZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				PRODUCT_BUNDLE_IDENTIFIER = "boxell.Control-Cash.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ControlCash.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ControlCash";
+			};
+			name = Debug;
+		};
+		CC000000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R4DALBQGQZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				PRODUCT_BUNDLE_IDENTIFIER = "boxell.Control-Cash.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ControlCash.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ControlCash";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -387,6 +644,24 @@
 			buildConfigurations = (
 				6E15FA8E2FC7C0620085126B /* Debug */,
 				6E15FA8F2FC7C0620085126B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CC000000000000000000000D /* Build configuration list for PBXNativeTarget "ControlCashWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC000000000000000000000E /* Debug */,
+				CC000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CC0000000000000000000028 /* Build configuration list for PBXNativeTarget "ControlCashTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC0000000000000000000029 /* Debug */,
+				CC000000000000000000002A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

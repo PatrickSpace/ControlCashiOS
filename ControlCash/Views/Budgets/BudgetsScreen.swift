@@ -197,7 +197,7 @@ struct BudgetsScreen: View {
                 .font(.title3)
                 .foregroundStyle(Color.controlAccent)
 
-            Text("Crea presupuestos mensuales en ControlCashWeb para ver su consumo por categoría.")
+            Text("Crea presupuestos mensuales desde Configuración para ver su consumo por categoría.")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.72))
                 .fixedSize(horizontal: false, vertical: true)

@@ -52,7 +52,6 @@ struct TransactionsScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                    voiceTransactionPanel
                     statusPanel
                     filtersPanel
                     resultsPanel
@@ -63,10 +62,6 @@ struct TransactionsScreen: View {
             }
             .scrollIndicators(.hidden)
         }
-    }
-
-    private var voiceTransactionPanel: some View {
-        VoiceTransactionPanel()
     }
 
     @ViewBuilder
@@ -439,4 +434,3 @@ struct TransactionRowView: View {
         .background(Color.controlListItem, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }
-

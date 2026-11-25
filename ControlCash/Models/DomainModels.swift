@@ -73,6 +73,8 @@ struct Account: Identifiable {
     let id: String
     let name: String
     let type: AccountType
+    let classification: AccountClassification
+    let cardId: String?
     let isActive: Bool
 
     init?(id: String, data: [String: Any]) {
@@ -83,16 +85,46 @@ struct Account: Identifiable {
         self.id = id
         self.name = name
         self.type = AccountType(rawValue: data["type"] as? String ?? "") ?? .bank
+        self.classification = AccountClassification(
+            rawValue: data["classification"] as? String ?? ""
+        ) ?? (self.type == .investments ? .nonLiquidAsset : .cash)
+        self.cardId = data["cardId"] as? String
         self.isActive = data["isActive"] as? Bool ?? true
     }
 }
 
-enum AccountType: String {
+enum AccountType: String, CaseIterable, Identifiable {
     case cash
     case bank
     case savings
     case credit
     case investments
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .cash: return "Efectivo"
+        case .bank: return "Banco"
+        case .savings: return "Ahorros"
+        case .credit: return "Crédito"
+        case .investments: return "Inversiones"
+        }
+    }
+}
+
+enum AccountClassification: String, CaseIterable, Identifiable {
+    case cash
+    case nonLiquidAsset = "non_liquid_asset"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .cash: return "Efectivo / líquida"
+        case .nonLiquidAsset: return "Activo no líquido"
+        }
+    }
 }
 
 struct CreditCard: Identifiable {
@@ -100,7 +132,11 @@ struct CreditCard: Identifiable {
     let name: String
     let bank: String
     let creditLimit: Double
+    let billingDay: Int
+    let paymentDueDay: Int
     let isActive: Bool
+    let lastFour: String?
+    let currency: String?
 
     init?(id: String, data: [String: Any]) {
         guard let name = data["name"] as? String else {
@@ -111,7 +147,11 @@ struct CreditCard: Identifiable {
         self.name = name
         self.bank = data["bank"] as? String ?? ""
         self.creditLimit = Transaction.amountValue(from: data["creditLimit"]) ?? 0
+        self.billingDay = Transaction.integerValue(from: data["billingDay"]) ?? 1
+        self.paymentDueDay = Transaction.integerValue(from: data["paymentDueDay"]) ?? 1
         self.isActive = data["isActive"] as? Bool ?? true
+        self.lastFour = data["lastFour"] as? String
+        self.currency = data["currency"] as? String
     }
 }
 
@@ -133,9 +173,11 @@ struct Category: Identifiable {
     }
 }
 
-enum CategoryType: String {
+enum CategoryType: String, CaseIterable, Identifiable {
     case income
     case expense
+
+    var id: String { rawValue }
 
     var label: String {
         switch self {

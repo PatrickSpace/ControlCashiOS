@@ -1,6 +1,8 @@
 # Firebase local configuration
 GoogleService-Info.plist
 **/GoogleService-Info.plist
+.env
+LocalConfig.xcconfig
 
 # Xcode/user-local files
 .DS_Store
