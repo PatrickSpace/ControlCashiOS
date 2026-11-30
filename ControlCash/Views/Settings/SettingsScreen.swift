@@ -89,7 +89,7 @@ struct SettingsScreen: View {
                             } label: {
                                 SettingsDestinationRow(
                                     title: "Presupuestos",
-                                    caption: "\(catalogsViewModel.budgets.count) registrados",
+                                    caption: "\(Budget.monthlyTemplates(from: catalogsViewModel.budgets).count) registrados",
                                     systemName: "chart.pie"
                                 )
                             }

@@ -45,8 +45,7 @@ struct Budget: Identifiable {
     let categoryId: String
     let period: String
     let limitAmount: Double
-    let month: Int
-    let year: Int
+    let updatedAt: Date
     let isActive: Bool
 
     init?(id: String, data: [String: Any]) {
@@ -63,8 +62,8 @@ struct Budget: Identifiable {
         self.categoryId = categoryId
         self.period = data["period"] as? String ?? "monthly"
         self.limitAmount = limitAmount
-        self.month = Transaction.integerValue(from: data["month"]) ?? Calendar.current.component(.month, from: Date())
-        self.year = Transaction.integerValue(from: data["year"]) ?? Calendar.current.component(.year, from: Date())
+        self.updatedAt = (data["updatedAt"] as? Timestamp)?.dateValue()
+            ?? (data["createdAt"] as? Timestamp)?.dateValue() ?? .distantPast
         self.isActive = data["isActive"] as? Bool ?? true
     }
 }

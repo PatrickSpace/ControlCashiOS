@@ -216,6 +216,8 @@ struct BudgetsSettingsScreen: View {
     @State private var budgetToDelete: Budget?
     @State private var errorMessage: String?
 
+    private var monthlyBudgets: [Budget] { Budget.monthlyTemplates(from: viewModel.budgets) }
+
     var body: some View {
         List {
             Section {
@@ -223,20 +225,20 @@ struct BudgetsSettingsScreen: View {
                 NavigationLink("Editar planificación") { PlanningScreen(catalogs: viewModel) }
             }
             Section {
-                Text("Cada categoría de gasto puede tener un presupuesto mensual para el periodo actual.")
+                Text("Cada categoría tiene un límite mensual que se aplica a todos los meses. Los cambios también se reflejan en los periodos anteriores.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 
             Section("Presupuestos") {
-                if viewModel.budgets.isEmpty {
+                if monthlyBudgets.isEmpty {
                     ContentUnavailableView(
                         "Sin presupuestos",
                         systemImage: "chart.pie",
                         description: Text("Crea un presupuesto mensual por categoría.")
                     )
                 } else {
-                    ForEach(viewModel.budgets) { budget in
+                    ForEach(monthlyBudgets) { budget in
                         Button {
                             editor = makeEditorContext(budget)
                         } label: {
@@ -275,9 +277,8 @@ struct BudgetsSettingsScreen: View {
                 categories: context.categories,
                 catalogs: viewModel
             ) { draft in
-                guard !viewModel.budgets.contains(where: {
-                    draft.isActive && $0.id != draft.documentId && $0.categoryId == draft.categoryId &&
-                        $0.applies(month: draft.month, year: draft.year)
+                guard !monthlyBudgets.contains(where: {
+                    $0.id != draft.documentId && $0.categoryId == draft.categoryId
                 }) else {
                     throw BudgetSettingsError.categoryAlreadyUsed
                 }
@@ -287,9 +288,7 @@ struct BudgetsSettingsScreen: View {
                     name: draft.name,
                     categoryId: draft.categoryId,
                     limitAmount: draft.limitAmount,
-                    isActive: draft.isActive,
-                    month: draft.month,
-                    year: draft.year
+                    isActive: draft.isActive
                 )
             }
         }
@@ -319,7 +318,7 @@ struct BudgetsSettingsScreen: View {
                 Text(categoryName(budget.categoryId))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text("\(budget.month)/\(budget.year) · \(MoneyFormatter.string(budget.limitAmount))")
+                Text("\(MoneyFormatter.string(budget.limitAmount)) · Cada mes")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -382,8 +381,6 @@ private struct BudgetSettingsDraft {
     var categoryId: String
     var limitText: String
     var isActive: Bool
-    var month: Int
-    var year: Int
 
     var limitAmount: Double {
         Double(limitText.replacingOccurrences(of: ",", with: ".")) ?? 0
@@ -395,8 +392,6 @@ private struct BudgetSettingsDraft {
         categoryId = budget?.categoryId ?? defaultCategoryId ?? ""
         limitText = budget?.limitAmount.cleanString ?? ""
         isActive = budget?.isActive ?? true
-        month = budget?.month ?? Calendar.current.component(.month, from: Date())
-        year = budget?.year ?? Calendar.current.component(.year, from: Date())
     }
 }
 
@@ -425,17 +420,12 @@ private struct BudgetSettingsEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    PlanningSummaryView(catalogs: catalogs, month: draft.month, year: draft.year,
-                                        excludingBudgetId: draft.documentId,
+                    PlanningSummaryView(catalogs: catalogs, excludingBudgetId: draft.documentId,
                                         proposedLimit: draft.isActive && draft.limitAmount.isFinite ? max(draft.limitAmount, 0) : 0)
                 }
-                Section("Periodo") {
-                    Picker("Mes", selection: $draft.month) {
-                        ForEach(1...12, id: \.self) { month in
-                            Text(Calendar.current.monthSymbols[month - 1].capitalized).tag(month)
-                        }
-                    }
-                    Stepper("Año \(String(draft.year))", value: $draft.year, in: 2000...2100)
+                Section {
+                    Text("Límite mensual para todos los periodos. Al guardar, el cambio se refleja también en los meses anteriores.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Presupuesto") {
                     TextField("Nombre", text: $draft.name)
@@ -509,6 +499,6 @@ private enum BudgetSettingsError: LocalizedError {
     case categoryAlreadyUsed
 
     var errorDescription: String? {
-        "Esta categoría ya tiene un presupuesto activo para el mismo mes y año."
+        "Esta categoría ya tiene un presupuesto mensual. Edita ese presupuesto."
     }
 }

@@ -18,9 +18,9 @@ Authentication, Firestore y Firebase Functions.
 - Monto para presupuestar: ingresos previstos activos menos gastos recurrentes
   mensualizados activos. Presupuestos muestra ese monto, lo asignado y el saldo
   por asignar; el editor calcula el saldo después del límite propuesto y avisa
-  si se excede. Cada presupuesto conserva su mes y año al editarlo.
+  si se excede. El límite y estado de cada presupuesto se aplican a todos los meses, también a los anteriores.
 - Inicio muestra ingresos recibidos frente a gastos totales del mes y consumo
-  de los presupuestos activos del mismo mes y año. Los gastos recurrentes
+  de los presupuestos mensuales activos. Los gastos recurrentes
   cuentan en el total real, pero se excluyen del consumo de presupuestos
   variables porque ya se reservan en Planificación.
 - Revisión de gastos sin categoría (incluidas categorías eliminadas) o con
@@ -140,3 +140,17 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 
 La creación de transacciones mediante grabaciones de audio fue eliminada. La
 app no solicita permiso de micrófono ni llama a `createTransactionFromAudio`.
+
+## Presupuestos compartidos entre periodos
+
+El presupuesto es una configuración mensual por categoría, sin mes/año de
+vigencia. Cambiar su límite, categoría o estado actualiza todos los periodos;
+las transacciones y el consumo conservan sus fechas originales. No hay un
+selector de mes/año al configurar el límite.
+
+Los campos antiguos `month` y `year` se ignoran. Si hay copias de distintos
+periodos para una categoría, se usa la editada más recientemente (desempate
+estable por ID), incluso si está inactiva. Al guardar se sincronizan sus copias
+en un lote atómico; al eliminar se eliminan también las copias de esa categoría
+para evitar que reaparezca una configuración anterior. No se modifican
+transacciones ni se requiere una migración masiva de Firestore.

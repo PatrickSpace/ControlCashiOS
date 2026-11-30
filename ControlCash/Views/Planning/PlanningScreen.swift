@@ -98,14 +98,12 @@ struct PlanningScreen: View {
 
 struct PlanningSummaryView: View {
     @ObservedObject var catalogs: CatalogsViewModel
-    var month = Calendar.current.component(.month, from: Date())
-    var year = Calendar.current.component(.year, from: Date())
     var excludingBudgetId: String? = nil
     var proposedLimit: Double = 0
 
     private var summary: PlanningSummary {
         PlanningSummary(incomes: catalogs.monthlyIncomes, expenses: catalogs.recurringExpenses,
-                        budgets: catalogs.budgets, month: month, year: year, excludingBudgetId: excludingBudgetId)
+                        budgets: catalogs.budgets, excludingBudgetId: excludingBudgetId)
     }
 
     var body: some View {
@@ -122,7 +120,7 @@ struct PlanningSummaryView: View {
                 amountRow("Gastos fijos mensualizados", summary.fixedExpenses)
                 Divider()
                 amountRow("Ingresos menos gastos fijos", summary.available, highlight: true)
-                amountRow("Asignado a presupuestos", summary.allocated)
+                amountRow(excludingBudgetId == nil ? "Asignado a presupuestos" : "Asignado a otros presupuestos", summary.allocated)
                 amountRow("Por asignar", summary.unallocated - proposedLimit, highlight: true)
                 if summary.available < 0 {
                     Text("Los gastos fijos superan los ingresos previstos.")

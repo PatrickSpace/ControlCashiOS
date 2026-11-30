@@ -225,23 +225,26 @@ final class CatalogsViewModel: ObservableObject {
     }
 
     func saveBudget(
-        id: String?,
-        name: String,
-        categoryId: String,
-        limitAmount: Double,
-        isActive: Bool,
-        month: Int = Calendar.current.component(.month, from: Date()),
-        year: Int = Calendar.current.component(.year, from: Date())
+        id: String?, name: String, categoryId: String, limitAmount: Double, isActive: Bool
     ) async throws {
-        try await saveDocument(collection: "budgets", id: id, data: [
+        let collection = try userCollection("budgets")
+        let document = id.map(collection.document) ?? collection.document()
+        let originalCategory = budgets.first { $0.id == id }?.categoryId
+        let snapshot = try await collection.getDocuments()
+        let copies = snapshot.documents.filter { $0.data()["categoryId"] as? String == originalCategory && originalCategory != nil }
+        let batch = Firestore.firestore().batch()
+        var data: [String: Any] = [
             "name": name.trimmingCharacters(in: .whitespacesAndNewlines),
-            "categoryId": categoryId,
-            "period": "monthly",
-            "limitAmount": limitAmount,
-            "month": month,
-            "year": year,
-            "isActive": isActive
-        ])
+            "categoryId": categoryId, "period": "monthly", "limitAmount": limitAmount,
+            "isActive": isActive, "updatedAt": FieldValue.serverTimestamp()
+        ]
+        if id == nil { data["createdAt"] = FieldValue.serverTimestamp() }
+        // Existing period copies share one configuration without rewriting transactions.
+        for copy in copies where copy.documentID != document.documentID {
+            batch.setData(data, forDocument: copy.reference, merge: true)
+        }
+        batch.setData(data, forDocument: document, merge: true)
+        try await batch.commit()
     }
 
     func deleteAccount(id: String) async throws {
@@ -257,7 +260,14 @@ final class CatalogsViewModel: ObservableObject {
     }
 
     func deleteBudget(id: String) async throws {
-        try await deleteDocument(collection: "budgets", id: id)
+        let collection = try userCollection("budgets")
+        let snapshot = try await collection.getDocuments()
+        let categoryId = snapshot.documents.first { $0.documentID == id }?.data()["categoryId"] as? String
+        let batch = Firestore.firestore().batch()
+        for copy in snapshot.documents where copy.documentID == id || (categoryId != nil && copy.data()["categoryId"] as? String == categoryId) {
+            batch.deleteDocument(copy.reference)
+        }
+        try await batch.commit()
     }
 
     private func saveDocument(

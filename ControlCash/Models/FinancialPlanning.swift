@@ -83,18 +83,29 @@ struct PlanningSummary {
     var unallocated: Double { available - allocated }
 
     init(incomes: [PlannedEntry], expenses: [PlannedEntry], budgets: [Budget],
-         month: Int, year: Int, excludingBudgetId: String? = nil) {
+         excludingBudgetId: String? = nil) {
         income = incomes.filter(\.isActive).reduce(0) { $0 + $1.monthlyAmount }
         fixedExpenses = expenses.filter(\.isActive).reduce(0) { $0 + $1.monthlyAmount }
-        allocated = budgets.filter {
-            $0.applies(month: month, year: year) && $0.id != excludingBudgetId
+        allocated = Budget.monthlyTemplates(from: budgets).filter {
+            $0.isActive && $0.id != excludingBudgetId
         }.reduce(0) { $0 + $1.limitAmount }
     }
 }
 
 extension Budget {
-    func applies(month: Int, year: Int) -> Bool {
-        isActive && period == "monthly" && self.month == month && self.year == year
+    // Legacy copies from different months represent one shared monthly configuration.
+    // Choose before filtering isActive so disabling the latest never revives an old copy.
+    static func monthlyTemplates(from budgets: [Budget]) -> [Budget] {
+        let grouped = Dictionary(grouping: budgets.filter { $0.period == "monthly" }, by: \.categoryId)
+        return grouped.values.compactMap { copies in
+            copies.max {
+                if $0.updatedAt != $1.updatedAt { return $0.updatedAt < $1.updatedAt }
+                return $0.id < $1.id
+            }
+        }.sorted {
+            if $0.name != $1.name { return $0.name < $1.name }
+            return $0.id < $1.id
+        }
     }
 }
 
@@ -118,7 +129,7 @@ struct MonthlyFinance {
     init(transactions: [Transaction], budgets: [Budget], month: Int, year: Int) {
         let prefix = String(format: "%04d-%02d-", year, month)
         self.transactions = transactions.filter { $0.date.hasPrefix(prefix) && $0.amount.isFinite && $0.amount > 0 }
-        self.budgets = budgets.filter { $0.applies(month: month, year: year) }
+        self.budgets = Budget.monthlyTemplates(from: budgets).filter(\.isActive)
     }
 
     func spent(categoryId: String) -> Double {

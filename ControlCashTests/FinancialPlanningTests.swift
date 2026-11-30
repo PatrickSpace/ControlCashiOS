@@ -1,4 +1,5 @@
 import XCTest
+import FirebaseFirestore
 @testable import ControlCash
 
 @MainActor
@@ -18,30 +19,30 @@ final class FinancialPlanningTests: XCTestCase {
         }
     }
 
-    func testPlanningSubtractsActiveFixedExpensesAndOnlySelectedPeriodsBudgets() {
+    func testPlanningIncludesActiveBudgetsFromEveryLegacyPeriod() {
         let summary = PlanningSummary(
             incomes: [entry(5000), entry(9000, active: false)],
             expenses: [entry(1200), entry(120, frequency: "annual"), entry(1000, active: false)],
             budgets: [budget("food", limit: 800), budget("old", limit: 700, month: 10),
                       budget("prior-year", limit: 500, year: 2025), budget("inactive", limit: 900, active: false)],
-            month: 11, year: 2026)
+            excludingBudgetId: nil)
         XCTAssertEqual(summary.income, 5000)
         XCTAssertEqual(summary.fixedExpenses, 1210)
         XCTAssertEqual(summary.available, 3790)
-        XCTAssertEqual(summary.allocated, 800)
-        XCTAssertEqual(summary.unallocated, 2990)
+        XCTAssertEqual(summary.allocated, 2000)
+        XCTAssertEqual(summary.unallocated, 1790)
     }
 
     func testDeficitAndOverAllocationRemainNegativeAndEditingReleasesOriginalLimit() {
         let budgets = [budget("food", limit: 300), budget("transport", limit: 200)]
-        let deficit = PlanningSummary(incomes: [entry(100)], expenses: [entry(250)], budgets: budgets, month: 11, year: 2026)
+        let deficit = PlanningSummary(incomes: [entry(100)], expenses: [entry(250)], budgets: budgets)
         XCTAssertEqual(deficit.available, -150)
         XCTAssertEqual(deficit.unallocated, -650)
         let edit = PlanningSummary(incomes: [entry(1000)], expenses: [], budgets: budgets,
-                                   month: 11, year: 2026, excludingBudgetId: "food")
+                                   excludingBudgetId: "food")
         XCTAssertEqual(edit.allocated, 200)
         XCTAssertEqual(edit.unallocated, 800)
-        let empty = PlanningSummary(incomes: [], expenses: [], budgets: [], month: 11, year: 2026)
+        let empty = PlanningSummary(incomes: [], expenses: [], budgets: [])
         XCTAssertEqual(empty.available, 0)
     }
 
@@ -62,13 +63,47 @@ final class FinancialPlanningTests: XCTestCase {
         // Duplicate legacy budgets must never count the same transaction twice in the total.
         let report = MonthlyFinance(transactions: transactions,
             budgets: [budget("food", limit: 500), budget("duplicate", category: "food", limit: 100),
-                      budget("other", limit: 200, month: 10)], month: 11, year: 2026)
+                      budget("other", limit: 200, month: 10, active: false)], month: 11, year: 2026)
         XCTAssertEqual(report.income, 3000)
         XCTAssertEqual(report.totalExpenses, 1270)
-        XCTAssertEqual(report.budgetLimit, 600)
+        XCTAssertEqual(report.budgetLimit, 500)
         XCTAssertEqual(report.budgetSpent, 300)
         XCTAssertEqual(report.spent(categoryId: "food"), 300)
         XCTAssertEqual(Set(report.unbudgetedExpenses.map(\.id)), ["outside", "missing"])
+    }
+
+    func testEditingMonthlyLimitAppliesToPastCurrentAndFuturePeriods() {
+        let transactions = [transaction("oct", amount: 100, category: "food", date: "2026-10-15"),
+                            transaction("nov", amount: 200, category: "food"),
+                            transaction("dec", amount: 300, category: "food", date: "2026-12-15")]
+        for (month, spent) in [(10, 100.0), (11, 200.0), (12, 300.0)] {
+            let before = MonthlyFinance(transactions: transactions, budgets: [budget("food", limit: 500)], month: month, year: 2026)
+            let after = MonthlyFinance(transactions: transactions, budgets: [budget("food", limit: 800)], month: month, year: 2026)
+            XCTAssertEqual(before.budgetLimit, 500)
+            XCTAssertEqual(after.budgetLimit, 800)
+            XCTAssertEqual(before.budgetSpent, spent)
+            XCTAssertEqual(after.budgetSpent, spent)
+        }
+        let nextYear = MonthlyFinance(transactions: [], budgets: [budget("food", limit: 800)], month: 1, year: 2027)
+        XCTAssertEqual(nextYear.budgetLimit, 800)
+        XCTAssertEqual(nextYear.budgetSpent, 0)
+    }
+
+    func testLegacyCopiesUseLatestConfigurationWithoutDoubleCountingOrRevivingInactiveCopy() {
+        let old = budget("old", category: "food", limit: 100, month: 1, updated: 1)
+        let latest = budget("latest", category: "food", limit: 300, updated: 2)
+        XCTAssertEqual(Budget.monthlyTemplates(from: [latest, old]).map(\.id), ["latest"])
+        let summary = PlanningSummary(incomes: [], expenses: [], budgets: [old, latest])
+        XCTAssertEqual(summary.allocated, 300)
+        let editing = PlanningSummary(incomes: [], expenses: [], budgets: [old, latest], excludingBudgetId: latest.id)
+        XCTAssertEqual(editing.allocated, 0)
+        let inactive = budget("inactive", category: "food", limit: 300, active: false, updated: 3)
+        let report = MonthlyFinance(transactions: [], budgets: [old, latest, inactive], month: 1, year: 2027)
+        XCTAssertEqual(report.budgetLimit, 0)
+        XCTAssertTrue(report.budgets.isEmpty)
+        let tied = budget("zzz", category: "food", limit: 500, updated: 2)
+        XCTAssertEqual(Budget.monthlyTemplates(from: [latest, tied]).map(\.id), ["zzz"])
+        XCTAssertEqual(Budget.monthlyTemplates(from: [tied, latest]).map(\.id), ["zzz"])
     }
 
     func testReviewUsesOnlyStoredLowConfidenceAndDetectsMissingOrDeletedCategory() {
@@ -95,14 +130,14 @@ final class FinancialPlanningTests: XCTestCase {
 
     func testTransactionDecodesLegacyDefaultsAndPersistsRecurrenceAndReview() {
         var data: [String: Any] = ["type": "cardPurchase", "amount": 25, "date": "2026-11-29"]
-        let legacy = Transaction(id: "legacy", data: data)!
+        let legacy = ControlCash.Transaction(id: "legacy", data: data)!
         XCTAssertEqual(legacy.type, .cardPurchase)
         XCTAssertFalse(legacy.isRecurring)
         XCTAssertNil(legacy.gmailCategoryConfidence)
         data["isRecurring"] = true
         data["gmailCategoryConfidence"] = "low"
         data["gmailCategoryReviewed"] = true
-        let record = Transaction(id: "new", data: data)!
+        let record = ControlCash.Transaction(id: "new", data: data)!
         let saved = record.firestoreData(isNew: false)
         XCTAssertEqual(saved["isRecurring"] as? Bool, true)
         XCTAssertEqual(saved["gmailCategoryReviewed"] as? Bool, true)
@@ -129,15 +164,15 @@ final class FinancialPlanningTests: XCTestCase {
     }
 
     private func budget(_ id: String, category: String? = nil, limit: Double, month: Int = 11,
-                        year: Int = 2026, active: Bool = true) -> Budget {
+                        year: Int = 2026, active: Bool = true, updated: Double = 0) -> Budget {
         Budget(id: id, data: ["name": id, "categoryId": category ?? id, "limitAmount": limit,
-                              "month": month, "year": year, "isActive": active])!
+                              "month": month, "year": year, "isActive": active, "updatedAt": Timestamp(date: Date(timeIntervalSince1970: updated))])!
     }
 
     private func transaction(_ id: String, type: TransactionType = .expense, amount: Double = 10,
                              category: String? = nil, recurring: Bool = false,
-                             date: String = "2026-11-29") -> Transaction {
-        Transaction(id: id, type: type, amount: amount, date: date, description: nil, categoryId: category,
+                             date: String = "2026-11-29") -> ControlCash.Transaction {
+        ControlCash.Transaction(id: id, type: type, amount: amount, date: date, description: nil, categoryId: category,
                     accountId: nil, destinationAccountId: nil, cardId: nil, paymentMethod: nil, isRecurring: recurring)
     }
 }
