@@ -351,7 +351,7 @@ struct GmailScreen: View {
     }
 
     private func formatAmount(_ amount: Double, currency: String) -> String {
-        amount.formatted(.currency(code: currency == "USD" ? "USD" : "PEN"))
+        MoneyFormatter.string(amount, currency: currency == "USD" ? "USD" : "PEN")
     }
 
     private func formatTransactionDate(_ transaction: GmailTransactionDraft) -> String {

@@ -54,7 +54,7 @@ struct QuickPaymentDraft: Codable, Equatable, Identifiable, Sendable {
     }
 
     var formattedAmount: String {
-        amount.formatted(.currency(code: currency).locale(Locale(identifier: "es_PE")))
+        MoneyFormatter.string(amount, currency: currency)
     }
 }
 
