@@ -396,6 +396,11 @@ struct TransactionRowView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
+                if transaction.isRecurring && transaction.type.isExpense {
+                    Label("Recurrente", systemImage: "repeat")
+                        .font(.caption2).foregroundStyle(Color.controlAccent)
+                }
+
                 Text("\(transaction.formattedDate) - \(transaction.type.label) - \(detail)")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.62))

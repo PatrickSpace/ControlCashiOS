@@ -12,11 +12,13 @@ struct QuickPaymentDraft: Codable, Equatable, Identifiable, Sendable {
     let amount: Double
     let description: String
     let date: String
+    // Optional in persisted drafts from older app versions.
+    let isRecurring: Bool?
 
     init(userId: String, cardId: String, cardName: String, currency: String,
          categoryId: String, categoryName: String,
          amountText: String, description: String, now: Date = Date(),
-         timeZone: TimeZone = .current) throws {
+         timeZone: TimeZone = .current, isRecurring: Bool = false) throws {
         guard !userId.isEmpty else { throw QuickPaymentError.signedOut }
         guard !cardId.isEmpty else { throw QuickPaymentError.unavailableCard }
         guard !categoryId.isEmpty else { throw QuickPaymentError.unavailableCategory }
@@ -38,6 +40,7 @@ struct QuickPaymentDraft: Codable, Equatable, Identifiable, Sendable {
         self.amount = amount
         self.description = detail
         self.date = formatter.string(from: now)
+        self.isRecurring = isRecurring
     }
 
     // Accept a decimal comma or point, but never guess grouping or round money silently.

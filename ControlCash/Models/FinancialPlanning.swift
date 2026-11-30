@@ -1,0 +1,138 @@
+import Foundation
+
+// Matches the existing recurringExpenses schema and the web's monthly proration.
+enum RecurrenceFrequency: String, CaseIterable, Identifiable {
+    case weekly, biweekly, semimonthly, monthly, bimonthly, quarterly
+    case fourMonthly = "four_monthly"
+    case semiannual, annual
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .weekly: return "Semanal"
+        case .biweekly: return "Quincenal"
+        case .semimonthly: return "Dos veces al mes"
+        case .monthly: return "Mensual"
+        case .bimonthly: return "Bimestral"
+        case .quarterly: return "Trimestral"
+        case .fourMonthly: return "Cuatrimestral"
+        case .semiannual: return "Semestral"
+        case .annual: return "Anual"
+        }
+    }
+    var proration: Double {
+        switch self {
+        case .weekly: return 52.0 / 12
+        case .biweekly: return 26.0 / 12
+        case .semimonthly: return 2
+        case .monthly: return 1
+        case .bimonthly: return 1.0 / 2
+        case .quarterly: return 1.0 / 3
+        case .fourMonthly: return 1.0 / 4
+        case .semiannual: return 1.0 / 6
+        case .annual: return 1.0 / 12
+        }
+    }
+    func monthlyAmount(_ amount: Double) -> Double {
+        (amount * proration * 100).rounded() / 100
+    }
+}
+
+enum RecurringExpenseKind: String, CaseIterable, Identifiable {
+    case necessary, pet, leisure, optional, subscription
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .necessary: return "Necesario"
+        case .pet: return "Mascota"
+        case .leisure: return "Ocio"
+        case .optional: return "Opcional"
+        case .subscription: return "Suscripción"
+        }
+    }
+}
+
+struct PlannedEntry: Identifiable {
+    let id: String
+    let description: String
+    let amount: Double
+    let frequency: RecurrenceFrequency
+    let kind: RecurringExpenseKind
+    let isActive: Bool
+
+    var monthlyAmount: Double { frequency.monthlyAmount(amount) }
+
+    init?(id: String, data: [String: Any]) {
+        guard let description = data["description"] as? String,
+              let amount = Transaction.amountValue(from: data["amount"]),
+              amount.isFinite, amount > 0 else { return nil }
+        self.id = id
+        self.description = description
+        self.amount = amount
+        frequency = RecurrenceFrequency(rawValue: data["frequency"] as? String ?? "monthly") ?? .monthly
+        kind = RecurringExpenseKind(rawValue: data["type"] as? String ?? "necessary") ?? .necessary
+        isActive = data["isActive"] as? Bool ?? true
+    }
+}
+
+struct PlanningSummary {
+    let income: Double
+    let fixedExpenses: Double
+    let allocated: Double
+    var available: Double { income - fixedExpenses }
+    var unallocated: Double { available - allocated }
+
+    init(incomes: [PlannedEntry], expenses: [PlannedEntry], budgets: [Budget],
+         month: Int, year: Int, excludingBudgetId: String? = nil) {
+        income = incomes.filter(\.isActive).reduce(0) { $0 + $1.monthlyAmount }
+        fixedExpenses = expenses.filter(\.isActive).reduce(0) { $0 + $1.monthlyAmount }
+        allocated = budgets.filter {
+            $0.applies(month: month, year: year) && $0.id != excludingBudgetId
+        }.reduce(0) { $0 + $1.limitAmount }
+    }
+}
+
+extension Budget {
+    func applies(month: Int, year: Int) -> Bool {
+        isActive && period == "monthly" && self.month == month && self.year == year
+    }
+}
+
+struct MonthlyFinance {
+    let transactions: [Transaction]
+    let budgets: [Budget]
+    var expenses: [Transaction] { transactions.filter { $0.type.isExpense } }
+    var variableExpenses: [Transaction] { expenses.filter { !$0.isRecurring } }
+    var income: Double { transactions.filter { $0.type == .income }.reduce(0) { $0 + $1.amount } }
+    var totalExpenses: Double { expenses.reduce(0) { $0 + $1.amount } }
+    var budgetLimit: Double { budgets.reduce(0) { $0 + $1.limitAmount } }
+    var budgetSpent: Double {
+        let categories = Set(budgets.map(\.categoryId))
+        return variableExpenses.filter { categories.contains($0.categoryId ?? "") }.reduce(0) { $0 + $1.amount }
+    }
+    var unbudgetedExpenses: [Transaction] {
+        let categories = Set(budgets.map(\.categoryId))
+        return variableExpenses.filter { !categories.contains($0.categoryId ?? "") }
+    }
+
+    init(transactions: [Transaction], budgets: [Budget], month: Int, year: Int) {
+        let prefix = String(format: "%04d-%02d-", year, month)
+        self.transactions = transactions.filter { $0.date.hasPrefix(prefix) && $0.amount.isFinite && $0.amount > 0 }
+        self.budgets = budgets.filter { $0.applies(month: month, year: year) }
+    }
+
+    func spent(categoryId: String) -> Double {
+        variableExpenses.filter { $0.categoryId == categoryId }.reduce(0) { $0 + $1.amount }
+    }
+}
+
+enum ExpenseReview {
+    static func missingCategory(_ transaction: Transaction, categories: [Category]) -> Bool {
+        guard transaction.type.isExpense else { return false }
+        return !categories.contains { $0.id == transaction.categoryId && $0.type == .expense }
+    }
+
+    static func needsReview(_ transaction: Transaction, categories: [Category]) -> Bool {
+        transaction.type.isExpense && (missingCategory(transaction, categories: categories) || transaction.hasLowCategoryConfidence)
+    }
+}

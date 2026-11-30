@@ -53,6 +53,7 @@ struct ContentView: View {
                 appTabs
             }
         }
+        .disabled(authViewModel.isDeletingAccount)
         .onAppear {
             handleSessionChange(authViewModel.user?.uid)
         }
@@ -77,11 +78,13 @@ struct ContentView: View {
         TabView {
             homeTab
             transactionsTab
+            planningTab
+            budgetsTab
             spendingTab
             emailsTab
             settingsTab
             cardsTab
-            budgetsTab
+            reviewTab
             accountsTab
         }
         .tint(.controlAccent)
@@ -124,7 +127,10 @@ struct ContentView: View {
                 categories: categories,
                 budgets: budgets,
                 onSignOut: authViewModel.signOut,
-                onAddTransaction: openCreateTransaction
+                onAddTransaction: openCreateTransaction,
+                onEditTransaction: openEditTransaction,
+                isLoading: transactionsViewModel.isLoading || !catalogsViewModel.areBudgetsLoaded,
+                errorMessage: transactionsViewModel.errorMessage ?? catalogsViewModel.errorMessage
             )
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.hidden, for: .navigationBar)
@@ -182,7 +188,8 @@ struct ContentView: View {
             BudgetsScreen(
                 budgets: budgets,
                 transactions: sortedTransactions,
-                categories: categories
+                categories: categories,
+                catalogs: catalogsViewModel
             )
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.hidden, for: .navigationBar)
@@ -190,6 +197,23 @@ struct ContentView: View {
         .tabItem {
             Label("Presupuestos", systemImage: "chart.pie")
         }
+    }
+
+    private var planningTab: some View {
+        NavigationStack {
+            PlanningScreen(catalogs: catalogsViewModel)
+        }
+        .tabItem { Label("Planificación", systemImage: "calendar.badge.clock") }
+    }
+
+    private var reviewTab: some View {
+        NavigationStack {
+            ExpenseReviewScreen(transactions: transactions, categories: categories, budgets: budgets,
+                                isLoading: transactionsViewModel.isLoading || !catalogsViewModel.areCategoriesLoaded,
+                                errorMessage: transactionsViewModel.errorMessage ?? catalogsViewModel.errorMessage,
+                                onEdit: openEditTransaction)
+        }
+        .tabItem { Label("Revisar gastos", systemImage: "checklist") }
     }
 
     private var accountsTab: some View {
@@ -224,7 +248,7 @@ struct ContentView: View {
 
     private var settingsTab: some View {
         NavigationStack {
-            SettingsScreen(catalogsViewModel: catalogsViewModel,
+            SettingsScreen(authViewModel: authViewModel, catalogsViewModel: catalogsViewModel,
                            quickPaymentModel: quickPaymentModel,
                            onQuickPayment: openQuickPayment)
         }

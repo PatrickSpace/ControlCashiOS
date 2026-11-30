@@ -200,6 +200,13 @@ struct Transaction: Identifiable, Equatable {
     var destinationAccountId: String?
     var cardId: String?
     var paymentMethod: PaymentMethod?
+    var isRecurring: Bool
+    var gmailCategoryConfidence: String?
+    var gmailCategoryReviewed: Bool
+
+    var hasLowCategoryConfidence: Bool {
+        gmailCategoryConfidence?.lowercased() == "low" && !gmailCategoryReviewed
+    }
 
     init(
         id: String,
@@ -211,7 +218,10 @@ struct Transaction: Identifiable, Equatable {
         accountId: String?,
         destinationAccountId: String?,
         cardId: String?,
-        paymentMethod: PaymentMethod?
+        paymentMethod: PaymentMethod?,
+        isRecurring: Bool = false,
+        gmailCategoryConfidence: String? = nil,
+        gmailCategoryReviewed: Bool = false
     ) {
         self.id = id
         self.type = type
@@ -223,6 +233,9 @@ struct Transaction: Identifiable, Equatable {
         self.destinationAccountId = destinationAccountId
         self.cardId = cardId
         self.paymentMethod = paymentMethod
+        self.isRecurring = isRecurring
+        self.gmailCategoryConfidence = gmailCategoryConfidence
+        self.gmailCategoryReviewed = gmailCategoryReviewed
     }
 
     init?(id: String, data: [String: Any]) {
@@ -244,6 +257,9 @@ struct Transaction: Identifiable, Equatable {
         self.accountId = data["accountId"] as? String
         self.destinationAccountId = data["destinationAccountId"] as? String
         self.cardId = data["cardId"] as? String
+        self.isRecurring = data["isRecurring"] as? Bool ?? false
+        self.gmailCategoryConfidence = data["gmailCategoryConfidence"] as? String
+        self.gmailCategoryReviewed = data["gmailCategoryReviewed"] as? Bool ?? false
 
         if let paymentMethodValue = data["paymentMethod"] as? String {
             self.paymentMethod = PaymentMethod(rawValue: paymentMethodValue)
@@ -307,6 +323,8 @@ struct Transaction: Identifiable, Equatable {
             "type": type.rawValue,
             "amount": amount,
             "date": date,
+            "isRecurring": isRecurring,
+            "gmailCategoryReviewed": gmailCategoryReviewed,
             "updatedAt": FieldValue.serverTimestamp()
         ]
 

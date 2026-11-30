@@ -4,6 +4,7 @@ struct BudgetsScreen: View {
     let budgets: [Budget]
     let transactions: [Transaction]
     let categories: [Category]
+    @ObservedObject var catalogs: CatalogsViewModel
 
     private var currentMonth: Int {
         Calendar.current.component(.month, from: Date())
@@ -13,24 +14,15 @@ struct BudgetsScreen: View {
         Calendar.current.component(.year, from: Date())
     }
 
-    private var monthlyTransactions: [Transaction] {
-        transactions.filter { transaction in
-            guard let date = DateFormatter.controlCashDate.date(from: transaction.date) else {
-                return false
-            }
-
-            let components = Calendar.current.dateComponents([.month, .year], from: date)
-            return components.month == Optional(currentMonth) &&
-                components.year == Optional(currentYear)
-        }
+    private var finance: MonthlyFinance {
+        MonthlyFinance(transactions: transactions, budgets: budgets, month: currentMonth, year: currentYear)
     }
 
     private var budgetRows: [BudgetUsageRow] {
-        budgets
-            .filter(\.isActive)
+        finance.budgets
             .map { budget in
-                let spent = monthlyExpenses(forCategoryId: budget.categoryId)
-                let usage = budget.limitAmount > 0 ? min((spent / budget.limitAmount) * 100, 100) : 0
+                let spent = finance.spent(categoryId: budget.categoryId)
+                let usage = budget.limitAmount > 0 ? (spent / budget.limitAmount) * 100 : 0
 
                 return BudgetUsageRow(
                     budget: budget,
@@ -48,7 +40,7 @@ struct BudgetsScreen: View {
     }
 
     private var totalSpent: Double {
-        budgetRows.reduce(0) { $0 + $1.spent }
+        finance.budgetSpent
     }
 
     private var totalRemaining: Double {
@@ -56,7 +48,7 @@ struct BudgetsScreen: View {
     }
 
     private var totalUsage: Double {
-        totalLimit > 0 ? min((totalSpent / totalLimit) * 100, 100) : 0
+        totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0
     }
 
     var body: some View {
@@ -66,6 +58,20 @@ struct BudgetsScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    NavigationLink {
+                        BudgetsSettingsScreen(viewModel: catalogs)
+                    } label: {
+                        Label("Configurar presupuestos", systemImage: "slider.horizontal.3")
+                            .frame(maxWidth: .infinity).padding(12)
+                    }
+                    .buttonStyle(.bordered)
+                    ControlPanel {
+                        PlanningSummaryView(catalogs: catalogs)
+                            .foregroundStyle(.white)
+                            .environment(\.colorScheme, .dark)
+                    }
+                    Text("El consumo presupuestario incluye gastos no recurrentes. Los gastos fijos se reservan en Planificación.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.7))
                     metricsGrid
                     totalUsagePanel
                     budgetsPanel
@@ -133,7 +139,7 @@ struct BudgetsScreen: View {
                     RoundedIcon(systemName: "chart.line.uptrend.xyaxis", color: usageTint(totalUsage), size: 42)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Consumo total del mes")
+                        Text("Consumo de presupuestos del mes")
                             .font(.headline)
                             .foregroundStyle(.white)
 
@@ -145,7 +151,7 @@ struct BudgetsScreen: View {
                     Spacer()
                 }
 
-                ProgressView(value: totalUsage, total: 100)
+                ProgressView(value: min(totalUsage, 100), total: 100)
                     .tint(usageTint(totalUsage))
 
                 HStack {
@@ -235,14 +241,6 @@ struct BudgetsScreen: View {
         return .controlAccent
     }
 
-    private func monthlyExpenses(forCategoryId categoryId: String) -> Double {
-        monthlyTransactions
-            .filter { transaction in
-                transaction.categoryId == categoryId && transaction.type.isExpense
-            }
-            .reduce(0) { $0 + $1.amount }
-    }
-
     private func categoryName(for id: String) -> String {
         categories.first { $0.id == id }?.name ?? "Sin categoría"
     }
@@ -286,7 +284,7 @@ private struct BudgetUsageCard: View {
                     .foregroundStyle(tint)
             }
 
-            ProgressView(value: row.usage, total: 100)
+            ProgressView(value: min(row.usage, 100), total: 100)
                 .tint(tint)
 
             VStack(spacing: 10) {

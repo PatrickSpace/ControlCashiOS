@@ -50,7 +50,7 @@ final class QuickPaymentViewModel: ObservableObject {
         errorMessage = nil
     }
 
-    func submit(amountText: String, description: String, card: CreditCard?, category: Category?) async {
+    func submit(amountText: String, description: String, card: CreditCard?, category: Category?, isRecurring: Bool = false) async {
         guard !isSaving, pending == nil, receipt == nil else { return }
         do {
             guard let userId else { throw QuickPaymentError.signedOut }
@@ -61,7 +61,7 @@ final class QuickPaymentViewModel: ObservableObject {
             let draft = try QuickPaymentDraft(
                 userId: userId, cardId: card.id, cardName: card.name,
                 currency: card.currency ?? "PEN", categoryId: category.id, categoryName: category.name,
-                amountText: amountText, description: description
+                amountText: amountText, description: description, isRecurring: isRecurring
             )
             // Persist before contacting Firestore, so relaunches retry the same document.
             defaults.set(try JSONEncoder().encode(draft), forKey: "quickPayment.pending.\(userId)")

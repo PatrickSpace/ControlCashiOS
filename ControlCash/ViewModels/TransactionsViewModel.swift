@@ -23,7 +23,7 @@ final class TransactionsViewModel: ObservableObject {
             .order(by: "date", descending: true)
             .addSnapshotListener { [weak self] snapshot, error in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
+                    guard let self, self.userId == userId else { return }
                     self.isLoading = false
 
                     if let error {

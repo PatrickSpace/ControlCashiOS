@@ -18,6 +18,8 @@ struct TransactionEditorView: View {
     @State private var destinationAccountId: String
     @State private var cardId: String
     @State private var paymentMethod: PaymentMethod
+    @State private var isRecurring: Bool
+    @State private var categoryReviewed: Bool
     @State private var validationMessage: String?
 
     init(
@@ -34,7 +36,7 @@ struct TransactionEditorView: View {
         self.onSave = onSave
 
         let transaction = context.transaction
-        _type = State(initialValue: transaction.type)
+        _type = State(initialValue: transaction.type == .cardPurchase ? .expense : transaction.type)
         _amountText = State(initialValue: transaction.amount.cleanString)
         _date = State(initialValue: DateFormatter.controlCashDate.date(from: transaction.date) ?? Date())
         _description = State(initialValue: transaction.description ?? "")
@@ -42,7 +44,9 @@ struct TransactionEditorView: View {
         _accountId = State(initialValue: transaction.accountId ?? accounts.first?.id ?? "")
         _destinationAccountId = State(initialValue: transaction.destinationAccountId ?? accounts.dropFirst().first?.id ?? accounts.first?.id ?? "")
         _cardId = State(initialValue: transaction.cardId ?? cards.first?.id ?? "")
-        _paymentMethod = State(initialValue: transaction.paymentMethod ?? .debit)
+        _paymentMethod = State(initialValue: transaction.type == .cardPurchase ? .credit : (transaction.paymentMethod ?? .debit))
+        _isRecurring = State(initialValue: transaction.isRecurring)
+        _categoryReviewed = State(initialValue: transaction.gmailCategoryReviewed)
     }
 
     private var title: String {
@@ -51,7 +55,7 @@ struct TransactionEditorView: View {
 
     private var compatibleCategories: [Category] {
         categories.filter { category in
-            guard category.isActive else { return false }
+            guard category.isActive || category.id == context.transaction.categoryId else { return false }
 
             switch type {
             case .income:
@@ -116,12 +120,20 @@ struct TransactionEditorView: View {
                 }
 
                 Section("Detalle") {
+                    if type.isExpense {
+                        Toggle("Gasto recurrente", isOn: $isRecurring)
+                    }
                     if usesCategory {
                         Picker("Categoría", selection: $categoryId) {
                             Text("Sin categoría").tag("")
                             ForEach(compatibleCategories) { category in
                                 Text(category.name).tag(category.id)
                             }
+                        }
+                        if context.transaction.hasLowCategoryConfidence {
+                            Toggle("Confirmar categoría revisada", isOn: $categoryReviewed)
+                            Text("Revisa la categoría sugerida. Al confirmarla, el gasto dejará de aparecer por baja confianza.")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
 
@@ -205,7 +217,7 @@ struct TransactionEditorView: View {
     }
 
     private func handleSave() {
-        guard let amount = Double(amountText.replacingOccurrences(of: ",", with: ".")), amount > 0 else {
+        guard let amount = QuickPaymentDraft.parseAmount(amountText) else {
             validationMessage = "Ingresa un monto mayor a cero."
             return
         }
@@ -230,6 +242,11 @@ struct TransactionEditorView: View {
             return
         }
 
+        if categoryReviewed && usesCategory && !compatibleCategories.contains(where: { $0.id == categoryId }) {
+            validationMessage = "Selecciona una categoría válida para confirmar la revisión."
+            return
+        }
+
         let normalizedType = type == .cardPurchase ? .expense : type
         let transaction = Transaction(
             id: context.transaction.id,
@@ -241,7 +258,10 @@ struct TransactionEditorView: View {
             accountId: usesAccount ? accountId.nilIfEmpty : nil,
             destinationAccountId: usesDestinationAccount ? destinationAccountId.nilIfEmpty : nil,
             cardId: usesCard ? cardId.nilIfEmpty : nil,
-            paymentMethod: normalizedType == .expense ? paymentMethod : nil
+            paymentMethod: normalizedType == .expense ? (type == .cardPurchase ? .credit : paymentMethod) : nil,
+            isRecurring: normalizedType.isExpense && isRecurring,
+            gmailCategoryConfidence: context.transaction.gmailCategoryConfidence,
+            gmailCategoryReviewed: categoryReviewed || (usesCategory && !categoryId.isEmpty && categoryId != context.transaction.categoryId)
         )
 
         onSave(transaction)

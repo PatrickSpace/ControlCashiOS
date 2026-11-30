@@ -219,6 +219,10 @@ struct BudgetsSettingsScreen: View {
     var body: some View {
         List {
             Section {
+                PlanningSummaryView(catalogs: viewModel)
+                NavigationLink("Editar planificación") { PlanningScreen(catalogs: viewModel) }
+            }
+            Section {
                 Text("Cada categoría de gasto puede tener un presupuesto mensual para el periodo actual.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -268,10 +272,12 @@ struct BudgetsSettingsScreen: View {
         .sheet(item: $editor) { context in
             BudgetSettingsEditor(
                 draft: context.draft,
-                categories: context.categories
+                categories: context.categories,
+                catalogs: viewModel
             ) { draft in
                 guard !viewModel.budgets.contains(where: {
-                    $0.id != draft.documentId && $0.categoryId == draft.categoryId
+                    draft.isActive && $0.id != draft.documentId && $0.categoryId == draft.categoryId &&
+                        $0.applies(month: draft.month, year: draft.year)
                 }) else {
                     throw BudgetSettingsError.categoryAlreadyUsed
                 }
@@ -281,7 +287,9 @@ struct BudgetsSettingsScreen: View {
                     name: draft.name,
                     categoryId: draft.categoryId,
                     limitAmount: draft.limitAmount,
-                    isActive: draft.isActive
+                    isActive: draft.isActive,
+                    month: draft.month,
+                    year: draft.year
                 )
             }
         }
@@ -311,7 +319,7 @@ struct BudgetsSettingsScreen: View {
                 Text(categoryName(budget.categoryId))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(MoneyFormatter.string(budget.limitAmount))
+                Text("\(budget.month)/\(budget.year) · \(MoneyFormatter.string(budget.limitAmount))")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -328,10 +336,7 @@ struct BudgetsSettingsScreen: View {
         let categories = viewModel.categories.filter { category in
             guard category.type == .expense else { return false }
             let selectedByCurrentBudget = category.id == budget?.categoryId
-            let usedElsewhere = viewModel.budgets.contains {
-                $0.id != budget?.id && $0.categoryId == category.id
-            }
-            return (category.isActive || selectedByCurrentBudget) && !usedElsewhere
+            return category.isActive || selectedByCurrentBudget
         }
         return BudgetEditorContext(budget: budget, categories: categories)
     }
@@ -377,6 +382,8 @@ private struct BudgetSettingsDraft {
     var categoryId: String
     var limitText: String
     var isActive: Bool
+    var month: Int
+    var year: Int
 
     var limitAmount: Double {
         Double(limitText.replacingOccurrences(of: ",", with: ".")) ?? 0
@@ -388,6 +395,8 @@ private struct BudgetSettingsDraft {
         categoryId = budget?.categoryId ?? defaultCategoryId ?? ""
         limitText = budget?.limitAmount.cleanString ?? ""
         isActive = budget?.isActive ?? true
+        month = budget?.month ?? Calendar.current.component(.month, from: Date())
+        year = budget?.year ?? Calendar.current.component(.year, from: Date())
     }
 }
 
@@ -397,21 +406,37 @@ private struct BudgetSettingsEditor: View {
     @State private var errorMessage: String?
     @State private var isSaving = false
     let categories: [Category]
+    @ObservedObject var catalogs: CatalogsViewModel
     let onSave: (BudgetSettingsDraft) async throws -> Void
 
     init(
         draft: BudgetSettingsDraft,
         categories: [Category],
+        catalogs: CatalogsViewModel,
         onSave: @escaping (BudgetSettingsDraft) async throws -> Void
     ) {
         _draft = State(initialValue: draft)
         self.categories = categories
+        self.catalogs = catalogs
         self.onSave = onSave
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    PlanningSummaryView(catalogs: catalogs, month: draft.month, year: draft.year,
+                                        excludingBudgetId: draft.documentId,
+                                        proposedLimit: draft.isActive && draft.limitAmount.isFinite ? max(draft.limitAmount, 0) : 0)
+                }
+                Section("Periodo") {
+                    Picker("Mes", selection: $draft.month) {
+                        ForEach(1...12, id: \.self) { month in
+                            Text(Calendar.current.monthSymbols[month - 1].capitalized).tag(month)
+                        }
+                    }
+                    Stepper("Año \(String(draft.year))", value: $draft.year, in: 2000...2100)
+                }
                 Section("Presupuesto") {
                     TextField("Nombre", text: $draft.name)
 
@@ -461,8 +486,7 @@ private struct BudgetSettingsEditor: View {
             errorMessage = "Selecciona una categoría de gasto."
             return
         }
-        guard Double(draft.limitText.replacingOccurrences(of: ",", with: ".")) != nil,
-              draft.limitAmount > 0 else {
+        guard QuickPaymentDraft.parseAmount(draft.limitText) != nil else {
             errorMessage = "Ingresa un límite mayor que cero."
             return
         }
@@ -485,6 +509,6 @@ private enum BudgetSettingsError: LocalizedError {
     case categoryAlreadyUsed
 
     var errorDescription: String? {
-        "Esta categoría ya pertenece a otro presupuesto."
+        "Esta categoría ya tiene un presupuesto activo para el mismo mes y año."
     }
 }

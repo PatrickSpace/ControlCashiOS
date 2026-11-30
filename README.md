@@ -8,9 +8,27 @@ Authentication, Firestore y Firebase Functions.
 - Widget de pago rápido, con tarjeta predeterminada por usuario, captura de
   importe, descripción y categoría, fecha local del día y notificación local tras confirmar
   el guardado. Consulta [WIDGET_SETUP.md](WIDGET_SETUP.md) para añadirlo al iPhone.
-- Inicio de sesión con Google mediante Firebase Authentication.
+- Inicio de sesión con Apple, Google o correo y contraseña mediante Firebase Authentication.
+- Eliminación de cuenta con reautenticación desde Configuración y enlaces de privacidad y soporte.
 - Consulta y edición de cuentas, tarjetas, categorías, presupuestos y
   transacciones.
+- Planificación de ingresos previstos y gastos recurrentes con altas, edición,
+  eliminación y activación. Reutiliza `recurringExpenses` y sus nueve frecuencias
+  del modelo web; los ingresos previstos se guardan en `monthlyIncomes`.
+- Monto para presupuestar: ingresos previstos activos menos gastos recurrentes
+  mensualizados activos. Presupuestos muestra ese monto, lo asignado y el saldo
+  por asignar; el editor calcula el saldo después del límite propuesto y avisa
+  si se excede. Cada presupuesto conserva su mes y año al editarlo.
+- Inicio muestra ingresos recibidos frente a gastos totales del mes y consumo
+  de los presupuestos activos del mismo mes y año. Los gastos recurrentes
+  cuentan en el total real, pero se excluyen del consumo de presupuestos
+  variables porque ya se reservan en Planificación.
+- Revisión de gastos sin categoría (incluidas categorías eliminadas) o con
+  `gmailCategoryConfidence == "low"` guardado. La revisión manual conserva la
+  clasificación original y persiste `gmailCategoryReviewed`. Incluye un filtro
+  adicional de gastos no recurrentes sin presupuesto en el mes actual.
+- Indicador `isRecurring` editable en transacciones y pagos rápidos. Los
+  registros antiguos sin ese campo se leen como `false`, sin migración masiva.
 - Pestaña Consumo con filtros de mes, año y tarjeta, total mensual y categorías
   ordenadas por gasto con su porcentaje. Incluye gastos y compras con tarjeta;
   excluye pagos de tarjeta y transferencias para evitar contar consumos dos veces.
@@ -20,8 +38,8 @@ Authentication, Firestore y Firebase Functions.
   backend intercambia por un refresh token cifrado.
 - Reglas personales para filtrar correos por remitente y asunto y asociarlos a
   una tarjeta o cuenta.
-- Reglas personales para asignar categorías por texto; si ninguna coincide, el
-  backend usa IA contra las categorías de gasto activas del usuario.
+- Reglas personales para asignar categorías por texto; si ninguna coincide,
+  se selecciona la categoría manualmente. La IA externa está desactivada.
 - Vista previa de consumos BBVA y BCP, selección obligatoria de categoría y
   renderizado aislado del HTML del correo antes de importar.
 - Importación idempotente: el ID de Gmail se conserva en la transacción para
@@ -63,9 +81,22 @@ users/{uid}/cards
 users/{uid}/categories
 users/{uid}/transactions
 users/{uid}/budgets
+users/{uid}/recurringExpenses
+users/{uid}/monthlyIncomes
 users/{uid}/gmailFilterRules
 users/{uid}/gmailCategoryRules
 ```
+
+La planificación usa importes estimados que se repiten mientras estén activos;
+no crea transacciones automáticamente. Los cobros y pagos reales se registran
+por separado. El prorrateo redondea cada entrada a dos decimales, igual que la
+web (`weekly = 52/12`, `biweekly = 26/12`, `semimonthly = 2`, etc.).
+
+Las reglas Firestore existentes permiten las nuevas entradas bajo el usuario
+autenticado. No se necesitan nuevos índices ni migraciones. El importador de
+Gmail del backend inicializa los nuevos registros con `isRecurring: false`;
+ese cambio requiere desplegar la función de importación. iOS también interpreta
+la ausencia del campo como `false`, por lo que funciona con el backend anterior.
 
 ## Configuración requerida
 
@@ -93,6 +124,17 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 La app puede firmarse con un Personal Team porque actualmente no declara el
 entitlement de Push Notifications. El backend conserva su soporte de FCM para
 una futura compilación firmada con Apple Developer Program.
+
+Para ejecutar las pruebas de planificación, consumo y pago rápido, utiliza un
+simulador disponible (`xcrun simctl list devices available`):
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  xcodebuild -project ControlCash.xcodeproj -scheme ControlCash \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' \
+  CODE_SIGNING_ALLOWED=NO -disableAutomaticPackageResolution \
+  -onlyUsePackageVersionsFromResolvedFile test
+```
 
 ## Funcionalidad retirada
 

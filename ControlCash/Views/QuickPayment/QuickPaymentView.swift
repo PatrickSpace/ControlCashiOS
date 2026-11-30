@@ -8,6 +8,7 @@ struct QuickPaymentView: View {
     @State private var amountText = ""
     @State private var description = ""
     @State private var categoryId = ""
+    @State private var isRecurring = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case amount, description }
@@ -71,6 +72,7 @@ struct QuickPaymentView: View {
                 amountText = pending.amount.cleanString
                 description = pending.description
                 categoryId = pending.categoryId ?? ""
+                isRecurring = pending.isRecurring ?? false
             }
         }
     }
@@ -108,6 +110,8 @@ struct QuickPaymentView: View {
                 .foregroundStyle(.white)
             }
             categoryPicker
+            Toggle("Gasto recurrente", isOn: $isRecurring)
+                .foregroundStyle(.white)
             Label("Se registrará con la fecha de hoy", systemImage: "calendar")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.65))
@@ -116,7 +120,7 @@ struct QuickPaymentView: View {
                 focusedField = nil
                 Task {
                     await model.submit(amountText: amountText, description: description,
-                                       card: selectedCard, category: selectedCategory)
+                                       card: selectedCard, category: selectedCategory, isRecurring: isRecurring)
                 }
             } label: {
                 Label("Registrar pago", systemImage: "plus.circle.fill")
@@ -200,6 +204,9 @@ struct QuickPaymentView: View {
                         .font(.subheadline).foregroundStyle(.white.opacity(0.7))
                 }
                 Text(draft.date).font(.caption).foregroundStyle(.white.opacity(0.6))
+                if draft.isRecurring == true {
+                    Label("Gasto recurrente", systemImage: "repeat").font(.caption)
+                }
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)

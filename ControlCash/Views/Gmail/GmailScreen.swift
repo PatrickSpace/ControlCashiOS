@@ -147,7 +147,7 @@ struct GmailScreen: View {
                 } label: {
                     settingsRow(
                         title: "Reglas de categorías",
-                        caption: "Clasifica comercios conocidos antes de usar IA",
+                        caption: "Asigna categorías a comercios conocidos",
                         icon: "tag"
                     )
                 }

@@ -8,6 +8,12 @@ final class CatalogsViewModel: ObservableObject {
     @Published var cards: [CreditCard] = []
     @Published var categories: [Category] = []
     @Published var budgets: [Budget] = []
+    @Published var recurringExpenses: [PlannedEntry] = []
+    @Published var monthlyIncomes: [PlannedEntry] = []
+    @Published private(set) var areBudgetsLoaded = false
+    @Published private(set) var areRecurringExpensesLoaded = false
+    @Published private(set) var areMonthlyIncomesLoaded = false
+    var isPlanningLoaded: Bool { areRecurringExpensesLoaded && areMonthlyIncomesLoaded && areBudgetsLoaded }
     @Published var errorMessage: String?
     @Published private(set) var isLoaded = false
     @Published private(set) var areCardsLoaded = false
@@ -23,14 +29,14 @@ final class CatalogsViewModel: ObservableObject {
         self.userId = userId
         errorMessage = nil
         isLoaded = false
-        loadedCatalogSnapshots = 0
+        loadedCatalogs = []
 
         let userDocument = Firestore.firestore().collection("users").document(userId)
 
         listeners = [
             userDocument.collection("accounts").addSnapshotListener { [weak self] snapshot, error in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
+                    guard let self, self.userId == userId else { return }
 
                     if let error {
                         self.errorMessage = error.localizedDescription
@@ -40,7 +46,7 @@ final class CatalogsViewModel: ObservableObject {
                     self.accounts = snapshot?.documents
                         .compactMap { Account(id: $0.documentID, data: $0.data()) }
                         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } ?? []
-                    self.markLoaded()
+                    self.markLoaded("accounts")
                 }
             },
             userDocument.collection("cards").addSnapshotListener { [weak self] snapshot, error in
@@ -56,7 +62,7 @@ final class CatalogsViewModel: ObservableObject {
                         .compactMap { CreditCard(id: $0.documentID, data: $0.data()) }
                         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } ?? []
                     self.areCardsLoaded = true
-                    self.markLoaded()
+                    self.markLoaded("cards")
                 }
             },
             userDocument.collection("categories").addSnapshotListener { [weak self] snapshot, error in
@@ -72,12 +78,12 @@ final class CatalogsViewModel: ObservableObject {
                         .compactMap { Category(id: $0.documentID, data: $0.data()) }
                         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } ?? []
                     self.areCategoriesLoaded = true
-                    self.markLoaded()
+                    self.markLoaded("categories")
                 }
             },
             userDocument.collection("budgets").addSnapshotListener { [weak self] snapshot, error in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
+                    guard let self, self.userId == userId else { return }
 
                     if let error {
                         self.errorMessage = error.localizedDescription
@@ -87,9 +93,30 @@ final class CatalogsViewModel: ObservableObject {
                     self.budgets = snapshot?.documents
                         .compactMap { Budget(id: $0.documentID, data: $0.data()) }
                         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } ?? []
+                    self.areBudgetsLoaded = true
                 }
             }
         ]
+        for collection in ["recurringExpenses", "monthlyIncomes"] {
+            listeners.append(userDocument.collection(collection).addSnapshotListener { [weak self] snapshot, error in
+                Task { @MainActor [weak self] in
+                    guard let self, self.userId == userId else { return }
+                    if let error {
+                        self.errorMessage = error.localizedDescription
+                        return
+                    }
+                    let entries = snapshot?.documents.compactMap { PlannedEntry(id: $0.documentID, data: $0.data()) }
+                        .sorted { $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending } ?? []
+                    if collection == "recurringExpenses" {
+                        self.recurringExpenses = entries
+                        self.areRecurringExpensesLoaded = true
+                    } else {
+                        self.monthlyIncomes = entries
+                        self.areMonthlyIncomesLoaded = true
+                    }
+                }
+            })
+        }
     }
 
     func stopListening() {
@@ -102,11 +129,33 @@ final class CatalogsViewModel: ObservableObject {
         categories = []
         areCategoriesLoaded = false
         budgets = []
+        recurringExpenses = []
+        monthlyIncomes = []
+        areBudgetsLoaded = false
+        areRecurringExpensesLoaded = false
+        areMonthlyIncomesLoaded = false
         isLoaded = false
-        loadedCatalogSnapshots = 0
+        loadedCatalogs = []
     }
 
-    private var loadedCatalogSnapshots = 0
+    private var loadedCatalogs: Set<String> = []
+
+    func savePlannedEntry(id: String?, isIncome: Bool, description: String, amount: Double,
+                          frequency: RecurrenceFrequency, kind: RecurringExpenseKind, isActive: Bool) async throws {
+        guard !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              description.count <= 180, amount.isFinite, amount > 0 else {
+            throw CatalogConfigurationError.invalidPlanningEntry
+        }
+        try await saveDocument(collection: isIncome ? "monthlyIncomes" : "recurringExpenses", id: id, data: [
+            "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
+            "amount": amount, "frequency": frequency.rawValue, "proration": frequency.proration,
+            "monthlyAmount": frequency.monthlyAmount(amount), "type": kind.rawValue, "isActive": isActive
+        ])
+    }
+
+    func deletePlannedEntry(id: String, isIncome: Bool) async throws {
+        try await deleteDocument(collection: isIncome ? "monthlyIncomes" : "recurringExpenses", id: id)
+    }
 
     func saveAccount(
         id: String?,
@@ -180,16 +229,17 @@ final class CatalogsViewModel: ObservableObject {
         name: String,
         categoryId: String,
         limitAmount: Double,
-        isActive: Bool
+        isActive: Bool,
+        month: Int = Calendar.current.component(.month, from: Date()),
+        year: Int = Calendar.current.component(.year, from: Date())
     ) async throws {
-        let now = Date()
         try await saveDocument(collection: "budgets", id: id, data: [
             "name": name.trimmingCharacters(in: .whitespacesAndNewlines),
             "categoryId": categoryId,
             "period": "monthly",
             "limitAmount": limitAmount,
-            "month": Calendar.current.component(.month, from: now),
-            "year": Calendar.current.component(.year, from: now),
+            "month": month,
+            "year": year,
             "isActive": isActive
         ])
     }
@@ -239,16 +289,20 @@ final class CatalogsViewModel: ObservableObject {
             .collection(collection)
     }
 
-    private func markLoaded() {
-        loadedCatalogSnapshots += 1
-        isLoaded = loadedCatalogSnapshots >= 3
+    private func markLoaded(_ collection: String) {
+        loadedCatalogs.insert(collection)
+        isLoaded = loadedCatalogs.count >= 3
     }
 }
 
 private enum CatalogConfigurationError: LocalizedError {
     case sessionUnavailable
+    case invalidPlanningEntry
 
     var errorDescription: String? {
-        "La sesión terminó. Inicia sesión nuevamente para guardar cambios."
+        switch self {
+        case .sessionUnavailable: return "La sesión terminó. Inicia sesión nuevamente para guardar cambios."
+        case .invalidPlanningEntry: return "Ingresa una descripción de hasta 180 caracteres y un importe mayor que cero."
+        }
     }
 }

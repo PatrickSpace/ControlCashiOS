@@ -9,6 +9,9 @@ struct HomeScreen: View {
     let budgets: [Budget]
     let onSignOut: () -> Void
     let onAddTransaction: () -> Void
+    let onEditTransaction: (Transaction) -> Void
+    var isLoading = false
+    var errorMessage: String?
 
     private var currentMonth: Int {
         Calendar.current.component(.month, from: Date())
@@ -18,29 +21,13 @@ struct HomeScreen: View {
         Calendar.current.component(.year, from: Date())
     }
 
-    private var monthlyTransactions: [Transaction] {
-        transactions.filter { transaction in
-            guard let date = DateFormatter.controlCashDate.date(from: transaction.date) else {
-                return false
-            }
-
-            let components = Calendar.current.dateComponents([.month, .year], from: date)
-            return components.month == Optional(currentMonth) &&
-                components.year == Optional(currentYear)
-        }
+    private var finance: MonthlyFinance {
+        MonthlyFinance(transactions: transactions, budgets: budgets, month: currentMonth, year: currentYear)
     }
 
-    private var monthlyIncome: Double {
-        monthlyTransactions
-            .filter { $0.type == .income }
-            .reduce(0) { $0 + $1.amount }
-    }
-
-    private var monthlyExpenses: Double {
-        monthlyTransactions
-            .filter { $0.type.isExpense }
-            .reduce(0) { $0 + $1.amount }
-    }
+    private var monthlyTransactions: [Transaction] { finance.transactions }
+    private var monthlyIncome: Double { finance.income }
+    private var monthlyExpenses: Double { finance.totalExpenses }
 
     private var monthlyBalance: Double {
         monthlyIncome - monthlyExpenses
@@ -55,7 +42,7 @@ struct HomeScreen: View {
     }
 
     private var activeBudgets: [Budget] {
-        budgets.filter(\.isActive)
+        finance.budgets
     }
 
     private var totalBudgetLimit: Double {
@@ -63,13 +50,11 @@ struct HomeScreen: View {
     }
 
     private var totalBudgetSpent: Double {
-        activeBudgets.reduce(0) { total, budget in
-            total + monthlyExpenses(forCategoryId: budget.categoryId)
-        }
+        finance.budgetSpent
     }
 
     private var budgetUsage: Double {
-        totalBudgetLimit > 0 ? min((totalBudgetSpent / totalBudgetLimit) * 100, 100) : 0
+        totalBudgetLimit > 0 ? (totalBudgetSpent / totalBudgetLimit) * 100 : 0
     }
 
     private var budgetRemaining: Double {
@@ -109,7 +94,12 @@ struct HomeScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    if let errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(Color.controlWarning)
+                    }
+                    if isLoading { ProgressView("Cargando resumen…").tint(.controlAccent) }
                     dashboard
+                    reviewLink
                     recentTransactionsPanel
                 }
                 .padding(.horizontal, 18)
@@ -160,6 +150,8 @@ struct HomeScreen: View {
 
     private var dashboard: some View {
         VStack(spacing: 14) {
+            monthlyConsumptionPanel
+            monthlyBudgetPanel
             SummaryMetricCard(
                 title: "Balance",
                 value: MoneyFormatter.string(monthlyBalance),
@@ -177,8 +169,48 @@ struct HomeScreen: View {
             )
 
             creditRecommendationCard
-            monthlyBudgetPanel
         }
+    }
+
+    private var monthlyConsumptionPanel: some View {
+        ControlPanel {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(Date().formatted(.dateTime.month(.wide).year()).capitalized)
+                    .font(.headline).foregroundStyle(.white)
+                Text("Consumo e ingresos del mes").font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                LabeledContent("Ingresos recibidos", value: MoneyFormatter.string(monthlyIncome))
+                LabeledContent("Gastos totales", value: MoneyFormatter.string(monthlyExpenses))
+                if monthlyIncome > 0 {
+                    ProgressView(value: min(monthlyExpenses / monthlyIncome, 1))
+                        .tint(monthlyExpenses > monthlyIncome ? .controlDanger : .controlAccent)
+                    Text("\(Int((monthlyExpenses / monthlyIncome * 100).rounded()))% de los ingresos consumidos")
+                        .font(.caption).foregroundStyle(.white.opacity(0.72))
+                } else {
+                    Text("Aún no hay ingresos registrados este mes.").font(.caption).foregroundStyle(Color.controlWarning)
+                }
+                Text("Incluye gastos recurrentes y compras con tarjeta. Excluye transferencias y pagos de tarjeta.")
+                    .font(.caption).foregroundStyle(.white.opacity(0.65))
+            }
+            .foregroundStyle(.white)
+        }
+    }
+
+    private var reviewLink: some View {
+        NavigationLink {
+            ExpenseReviewScreen(transactions: transactions, categories: categories, budgets: budgets,
+                                isLoading: isLoading, errorMessage: errorMessage, onEdit: onEditTransaction)
+        } label: {
+            ControlPanel {
+                HStack {
+                    Label("Revisar gastos", systemImage: "checklist")
+                    Spacer()
+                    Text("\(transactions.filter { ExpenseReview.needsReview($0, categories: categories) }.count)")
+                    Image(systemName: "chevron.right")
+                }
+                .foregroundStyle(.white)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private var creditRecommendationCard: some View {
@@ -251,7 +283,7 @@ struct HomeScreen: View {
                             .font(.headline)
                             .foregroundStyle(.white)
 
-                        Text("\(activeBudgets.count) presupuestos activos")
+                        Text("\(activeBudgets.count) presupuestos · gastos no recurrentes")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.68))
                     }
@@ -279,7 +311,7 @@ struct HomeScreen: View {
                                 .foregroundStyle(budgetTint)
                         }
 
-                        ProgressView(value: budgetUsage, total: 100)
+                        ProgressView(value: min(budgetUsage, 100), total: 100)
                             .tint(budgetTint)
 
                         HStack {
@@ -291,7 +323,7 @@ struct HomeScreen: View {
                         .foregroundStyle(.white.opacity(0.72))
                     }
                 } else {
-                    Text("Crea presupuestos mensuales en ControlCashWeb para ver el consumo total del mes aquí.")
+                    Text("Crea presupuestos mensuales desde Presupuestos → Configurar para ver su consumo aquí.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.72))
                 }
@@ -310,7 +342,7 @@ struct HomeScreen: View {
                             .font(.title3.weight(.bold))
                             .foregroundStyle(.white)
 
-                        Text("Actividad reciente de tus datos de ejemplo")
+                        Text("Tus transacciones más recientes")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.68))
                     }
@@ -374,14 +406,6 @@ struct HomeScreen: View {
         }
 
         return "Todavía hay margen"
-    }
-
-    private func monthlyExpenses(forCategoryId categoryId: String) -> Double {
-        monthlyTransactions
-            .filter { transaction in
-                transaction.categoryId == categoryId && transaction.type.isExpense
-            }
-            .reduce(0) { $0 + $1.amount }
     }
 
     private func cardDebt(_ cardId: String) -> Double {

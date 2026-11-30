@@ -19,7 +19,8 @@ enum QuickPaymentService {
                           data["categoryId"] as? String == draft.categoryId,
                           data["amount"] as? Double == draft.amount,
                           data["description"] as? String == draft.description,
-                          data["date"] as? String == draft.date else {
+                          data["date"] as? String == draft.date,
+                          (data["isRecurring"] as? Bool ?? false) == (draft.isRecurring ?? false) else {
                         throw QuickPaymentError.mismatchedRequest
                     }
                     return nil
@@ -49,6 +50,7 @@ enum QuickPaymentService {
                     "description": draft.description,
                     "date": draft.date,
                     "source": "ios_widget",
+                    "isRecurring": draft.isRecurring ?? false,
                     "createdAt": FieldValue.serverTimestamp(),
                     "updatedAt": FieldValue.serverTimestamp()
                 ]

@@ -310,7 +310,7 @@ struct GmailCategoryRulesScreen: View {
     var body: some View {
         List {
             Section {
-                Text("La primera coincidencia asigna una categoría. Si ninguna coincide, el backend consulta a la IA.")
+                Text("La primera coincidencia asigna una categoría. Si ninguna coincide, selecciona la categoría manualmente.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
