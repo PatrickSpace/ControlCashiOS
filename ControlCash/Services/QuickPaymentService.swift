@@ -54,7 +54,10 @@ enum QuickPaymentService {
                     "createdAt": FieldValue.serverTimestamp(),
                     "updatedAt": FieldValue.serverTimestamp()
                 ]
-                if let categoryId = draft.categoryId { data["categoryId"] = categoryId }
+                if let categoryId = draft.categoryId {
+                    data["categoryId"] = categoryId
+                    data["categorySource"] = "manual"
+                }
                 transaction.setData(data, forDocument: document)
                 return nil
             } catch {

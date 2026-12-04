@@ -202,9 +202,12 @@ struct Transaction: Identifiable, Equatable {
     var isRecurring: Bool
     var gmailCategoryConfidence: String?
     var gmailCategoryReviewed: Bool
+    var categorySource: CategoryClassificationSource?
+    var gmailCategorySource: String?
+    var gmailCategoryRuleName: String?
 
     var hasLowCategoryConfidence: Bool {
-        gmailCategoryConfidence?.lowercased() == "low" && !gmailCategoryReviewed
+        gmailCategoryConfidence?.lowercased() == "low" && !gmailCategoryReviewed && classificationSource != .manual
     }
 
     init(
@@ -220,7 +223,10 @@ struct Transaction: Identifiable, Equatable {
         paymentMethod: PaymentMethod?,
         isRecurring: Bool = false,
         gmailCategoryConfidence: String? = nil,
-        gmailCategoryReviewed: Bool = false
+        gmailCategoryReviewed: Bool = false,
+        categorySource: CategoryClassificationSource? = nil,
+        gmailCategorySource: String? = nil,
+        gmailCategoryRuleName: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -235,6 +241,9 @@ struct Transaction: Identifiable, Equatable {
         self.isRecurring = isRecurring
         self.gmailCategoryConfidence = gmailCategoryConfidence
         self.gmailCategoryReviewed = gmailCategoryReviewed
+        self.categorySource = categorySource
+        self.gmailCategorySource = gmailCategorySource
+        self.gmailCategoryRuleName = gmailCategoryRuleName
     }
 
     init?(id: String, data: [String: Any]) {
@@ -259,6 +268,10 @@ struct Transaction: Identifiable, Equatable {
         self.isRecurring = data["isRecurring"] as? Bool ?? false
         self.gmailCategoryConfidence = data["gmailCategoryConfidence"] as? String
         self.gmailCategoryReviewed = data["gmailCategoryReviewed"] as? Bool ?? false
+        self.categorySource = (data["categorySource"] as? String).map(CategoryClassificationSource.stored)
+            ?? (data["source"] as? String == "ios_widget" ? .manual : nil)
+        self.gmailCategorySource = data["gmailCategorySource"] as? String
+        self.gmailCategoryRuleName = data["gmailCategoryRuleName"] as? String
 
         if let paymentMethodValue = data["paymentMethod"] as? String {
             self.paymentMethod = PaymentMethod(rawValue: paymentMethodValue)
@@ -333,6 +346,7 @@ struct Transaction: Identifiable, Equatable {
 
         data["description"] = description ?? FieldValue.delete()
         data["categoryId"] = categoryId ?? FieldValue.delete()
+        data["categorySource"] = categorySource?.rawValue ?? FieldValue.delete()
         data["accountId"] = accountId ?? FieldValue.delete()
         data["destinationAccountId"] = destinationAccountId ?? FieldValue.delete()
         data["cardId"] = cardId ?? FieldValue.delete()

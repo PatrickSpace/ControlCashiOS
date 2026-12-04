@@ -130,6 +130,8 @@ struct TransactionEditorView: View {
                                 Text(category.name).tag(category.id)
                             }
                         }
+                        LabeledContent("Clasificación", value: context.isNew || categoryId.nilIfEmpty != context.transaction.categoryId?.nilIfEmpty
+                            ? (categoryId.isEmpty ? "Sin categoría" : "Manual al guardar") : context.transaction.classificationLabel)
                         if context.transaction.hasLowCategoryConfidence {
                             Toggle("Confirmar categoría revisada", isOn: $categoryReviewed)
                             Text("Revisa la categoría sugerida. Al confirmarla, el gasto dejará de aparecer por baja confianza.")
@@ -248,21 +250,18 @@ struct TransactionEditorView: View {
         }
 
         let normalizedType = type == .cardPurchase ? .expense : type
-        let transaction = Transaction(
-            id: context.transaction.id,
-            type: normalizedType,
-            amount: amount,
-            date: DateFormatter.controlCashDate.string(from: date),
-            description: description.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
-            categoryId: usesCategory ? categoryId.nilIfEmpty : nil,
-            accountId: usesAccount ? accountId.nilIfEmpty : nil,
-            destinationAccountId: usesDestinationAccount ? destinationAccountId.nilIfEmpty : nil,
-            cardId: usesCard ? cardId.nilIfEmpty : nil,
-            paymentMethod: normalizedType == .expense ? (type == .cardPurchase ? .credit : paymentMethod) : nil,
-            isRecurring: normalizedType.isExpense && isRecurring,
-            gmailCategoryConfidence: context.transaction.gmailCategoryConfidence,
-            gmailCategoryReviewed: categoryReviewed || (usesCategory && !categoryId.isEmpty && categoryId != context.transaction.categoryId)
-        )
+        var transaction = context.transaction
+        transaction.type = normalizedType
+        transaction.amount = amount
+        transaction.date = DateFormatter.controlCashDate.string(from: date)
+        transaction.description = description.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        transaction.setCategoryManually(usesCategory ? categoryId.nilIfEmpty : nil, isNew: context.isNew)
+        transaction.accountId = usesAccount ? accountId.nilIfEmpty : nil
+        transaction.destinationAccountId = usesDestinationAccount ? destinationAccountId.nilIfEmpty : nil
+        transaction.cardId = usesCard ? cardId.nilIfEmpty : nil
+        transaction.paymentMethod = normalizedType == .expense ? (type == .cardPurchase ? .credit : paymentMethod) : nil
+        transaction.isRecurring = normalizedType.isExpense && isRecurring
+        transaction.gmailCategoryReviewed = transaction.gmailCategoryReviewed || categoryReviewed
 
         onSave(transaction)
         dismiss()

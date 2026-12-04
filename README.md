@@ -29,6 +29,12 @@ Authentication, Firestore y Firebase Functions.
   adicional de gastos no recurrentes sin presupuesto en el mes actual.
 - Indicador `isRecurring` editable en transacciones y pagos rápidos. Los
   registros antiguos sin ese campo se leen como `false`, sin migración masiva.
+- Etiquetas y filtro por origen de categoría en Transacciones: IA (con confianza
+  registrada), Manual y Regla por nombre (con el nombre de la regla). Se usa
+  `categorySource` y, para registros anteriores, `gmailCategorySource`.
+  Cambiar la categoría registra `manual`; editar otro dato conserva el origen.
+  Los metadatos originales de Gmail se conservan. Los registros sin evidencia
+  suficiente, incluidas revisiones antiguas ambiguas, muestran Sin información.
 - Pestaña Consumo con filtros de mes, año y tarjeta, total mensual y categorías
   ordenadas por gasto con su porcentaje. Incluye gastos y compras con tarjeta;
   excluye pagos de tarjeta y transferencias para evitar contar consumos dos veces.

@@ -16,12 +16,14 @@ struct TransactionsScreen: View {
     @State private var selectedCardId = ""
     @State private var selectedCategoryId = ""
     @State private var searchText = ""
+    @State private var selectedClassification = ""
 
     private var hasActiveFilters: Bool {
         !selectedAccountId.isEmpty ||
         !selectedPaymentMethod.isEmpty ||
         !selectedCardId.isEmpty ||
         !selectedCategoryId.isEmpty ||
+        !selectedClassification.isEmpty ||
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -41,7 +43,8 @@ struct TransactionsScreen: View {
             let matchesDescription = normalizedSearch.isEmpty ||
                 transaction.descriptionText.localizedCaseInsensitiveContains(normalizedSearch)
 
-            return matchesAccount && matchesPaymentMethod && matchesCard && matchesCategory && matchesDescription
+            let matchesClassification = selectedClassification.isEmpty || transaction.classificationSource.rawValue == selectedClassification
+            return matchesAccount && matchesPaymentMethod && matchesCard && matchesCategory && matchesDescription && matchesClassification
         }
     }
 
@@ -182,6 +185,13 @@ struct TransactionsScreen: View {
                     )
 
                     FilterPicker(
+                        title: "Clasificación",
+                        systemName: "sparkles",
+                        selection: $selectedClassification,
+                        options: CategoryClassificationSource.allCases.map { FilterOption(id: $0.rawValue, title: $0.label) }
+                    )
+
+                    FilterPicker(
                         title: "Categoría",
                         systemName: "tag",
                         selection: $selectedCategoryId,
@@ -271,6 +281,7 @@ struct TransactionsScreen: View {
         selectedCardId = ""
         selectedCategoryId = ""
         searchText = ""
+        selectedClassification = ""
     }
 
     private func accountName(for id: String?) -> String? {
@@ -399,6 +410,13 @@ struct TransactionRowView: View {
                 if transaction.isRecurring && transaction.type.isExpense {
                     Label("Recurrente", systemImage: "repeat")
                         .font(.caption2).foregroundStyle(Color.controlAccent)
+                }
+
+                if transaction.classificationSource != .notApplicable {
+                    Label(transaction.classificationLabel, systemImage: transaction.classificationSource.icon)
+                        .font(.caption2).foregroundStyle(transaction.classificationSource.tint)
+                        .lineLimit(2)
+                        .accessibilityLabel("Clasificación: \(transaction.classificationLabel)")
                 }
 
                 Text("\(transaction.formattedDate) - \(transaction.type.label) - \(detail)")
