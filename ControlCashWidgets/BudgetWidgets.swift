@@ -91,8 +91,7 @@ struct BudgetSummaryWidgetView: View {
     }
 
     private func usageBar(_ totals: BudgetUsageAmounts) -> some View {
-        ProgressView(value: totals.progress, total: 100)
-            .tint(visibleTint(.budgetUsageTint(totals.usage)))
+        BudgetWidgetProgress(value: totals.progress, tint: visibleTint(.budgetUsageTint(totals.usage)))
             .accessibilityLabel("Presupuesto consumido")
             .accessibilityValue(totals.percentage)
     }
@@ -113,7 +112,7 @@ struct BudgetDetailWidgetView: View {
 
             VStack(spacing: family == .systemLarge ? 8 : 4) {
                 ForEach(rows) { row in
-                    BudgetWidgetDetailRow(row: row, showsCategory: family == .systemLarge)
+                    BudgetWidgetDetailRow(row: row)
                 }
 
                 Spacer(minLength: 0)
@@ -154,7 +153,6 @@ struct BudgetDetailWidgetView: View {
 
 private struct BudgetWidgetDetailRow: View {
     let row: BudgetUsageRow
-    let showsCategory: Bool
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
@@ -168,7 +166,7 @@ private struct BudgetWidgetDetailRow: View {
                 Text(row.name)
                     .font(.caption.weight(.bold))
                     .layoutPriority(1)
-                if showsCategory && row.name != row.categoryName {
+                if row.name != row.categoryName {
                     Text(row.categoryName)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -182,8 +180,7 @@ private struct BudgetWidgetDetailRow: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
 
-            ProgressView(value: amounts.progress, total: 100)
-                .tint(tint)
+            BudgetWidgetProgress(value: amounts.progress, tint: tint)
                 .accessibilityHidden(true)
 
             HStack(spacing: 8) {
@@ -194,6 +191,22 @@ private struct BudgetWidgetDetailRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct BudgetWidgetProgress: View {
+    let value: Double
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.primary.opacity(0.16))
+                Capsule().fill(tint).frame(width: geometry.size.width * value / 100)
+            }
+        }
+        .frame(height: 4)
+        .accessibilityElement(children: .ignore)
     }
 }
 
