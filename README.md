@@ -42,6 +42,11 @@ Authentication, Firestore y Firebase Functions.
   se selecciona la categoría manualmente. La IA externa está desactivada.
 - Vista previa de consumos BBVA y BCP, selección obligatoria de categoría y
   renderizado aislado del HTML del correo antes de importar.
+- Filtros de vista previa de correos: todos, transacciones sin categoría válida
+  y sugerencias originales con `category.source == "ai"` y confianza `low`.
+  Incluyen contadores; la selección manual actualiza el filtro sin categoría.
+  El filtro solo cambia la lista: la importación conserva todas las transacciones
+  preparadas y exige categorías válidas, incluidas las ocultas por el filtro.
 - Importación idempotente: el ID de Gmail se conserva en la transacción para
   evitar duplicados.
 - Sincronización automática desde el backend a las 07:00 y 19:00, zona

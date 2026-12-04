@@ -9,9 +9,22 @@ struct GmailScreen: View {
 
     @State private var selectedEmail: GmailExpensePreview?
     @State private var showingDisconnectConfirmation = false
+    @State private var previewFilter: GmailPreviewFilter = .all
 
     private var expenseCategories: [Category] {
         categories.filter { $0.isActive && $0.type == .expense }
+    }
+
+    private var activeCategoryIds: Set<String> { Set(expenseCategories.map(\.id)) }
+
+    private var missingCategoryCount: Int {
+        viewModel.importablePreviews.filter {
+            !activeCategoryIds.contains(viewModel.categorySelections[$0.id] ?? "")
+        }.count
+    }
+
+    private func filteredPreviews(_ previews: [GmailExpensePreview], by filter: GmailPreviewFilter) -> [GmailExpensePreview] {
+        previews.filter { filter.matches($0, categorySelections: viewModel.categorySelections, activeCategoryIds: activeCategoryIds) }
     }
 
     var body: some View {
@@ -233,20 +246,50 @@ struct GmailScreen: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!viewModel.canImport || viewModel.isImporting)
+                    .disabled(!viewModel.canImport || missingCategoryCount > 0 || viewModel.isImporting)
+
+                    if missingCategoryCount > 0 {
+                        Text("Falta elegir una categoría válida en \(missingCategoryCount) transacciones.")
+                            .font(.caption).foregroundStyle(Color.controlWarning)
+                    }
+                    if previewFilter != .all {
+                        Text("Importar incluye todas las transacciones preparadas, también las ocultas por el filtro.")
+                            .font(.caption).foregroundStyle(.white.opacity(0.68))
+                    }
                 }
             }
         }
     }
 
     private func previewsPanel(_ previews: [GmailExpensePreview]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let visiblePreviews = filteredPreviews(previews, by: previewFilter)
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Correos analizados")
                 .font(.headline)
                 .foregroundStyle(.white)
 
-            if previews.isEmpty {
-                Text("Ningún correo coincide con tus reglas activas.")
+            ControlPanel {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("Mostrar", selection: $previewFilter) {
+                        ForEach(GmailPreviewFilter.allCases) { filter in
+                            Text("\(filter.label) (\(filteredPreviews(previews, by: filter).count))").tag(filter)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(.controlAccent)
+                    .accessibilityIdentifier("gmail.previewFilter")
+                    Text("\(visiblePreviews.count) de \(previews.count) correos analizados")
+                        .font(.caption).foregroundStyle(.white.opacity(0.68))
+                    if previewFilter == .lowAIConfidence {
+                        Text("Sugerencias originales de IA con confianza baja en la categoría.")
+                            .font(.caption).foregroundStyle(.white.opacity(0.68))
+                    }
+                }
+                .foregroundStyle(.white)
+            }
+
+            if visiblePreviews.isEmpty {
+                Text(previews.isEmpty ? "Ningún correo coincide con tus reglas activas." : "No hay transacciones para este filtro.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.68))
                     .frame(maxWidth: .infinity)
@@ -254,7 +297,7 @@ struct GmailScreen: View {
                     .background(Color.controlPanel, in: RoundedRectangle(cornerRadius: 16))
             } else {
                 LazyVStack(spacing: 12) {
-                    ForEach(previews) { preview in
+                    ForEach(visiblePreviews) { preview in
                         previewCard(preview)
                     }
                 }
@@ -303,6 +346,11 @@ struct GmailScreen: View {
                     Label(category.name, systemImage: "tag")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.72))
+                }
+
+                if preview.category?.source.lowercased() == "ai", preview.category?.confidence.lowercased() == "low" {
+                    Label("Sugerencia original de IA: confianza baja", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(Color.controlWarning)
                 }
 
                 HStack {
