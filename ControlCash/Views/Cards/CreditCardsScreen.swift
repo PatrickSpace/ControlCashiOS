@@ -3,12 +3,20 @@ import SwiftUI
 struct CreditCardsScreen: View {
     let cards: [CreditCard]
     let transactions: [Transaction]
+    let accounts: [Account]
+    let userId: String?
+    let isPaymentReady: Bool
+    let paymentErrorMessage: String?
+
+    @StateObject private var paymentModel = CardPaymentViewModel()
+    @State private var paymentSelection: CardPaymentSelection?
 
     private var cardRows: [CreditCardUsageRow] {
         cards
             .filter(\.isActive)
             .map { card in
-                let consumed = max(cardDebt(card.id), 0)
+                let consumed = CardPaymentCalculation(card: card, transactions: transactions)
+                    .map { CardPaymentCalculation.double($0.debt) } ?? 0
                 let available = max(card.creditLimit - consumed, 0)
                 let usage = card.creditLimit > 0 ? min((consumed / card.creditLimit) * 100, 100) : 0
 
@@ -48,6 +56,27 @@ struct CreditCardsScreen: View {
                     header
                     metricsGrid
                     totalUsagePanel
+                    if let error = paymentErrorMessage {
+                        ControlPanel {
+                            Text(error)
+                                .font(.footnote)
+                                .foregroundStyle(Color.controlWarning)
+                        }
+                    } else if !isPaymentReady {
+                        ProgressView("Cargando datos para registrar pagos…")
+                            .tint(.controlAccent)
+                    }
+                    if let pending = paymentModel.pending {
+                        Button {
+                            paymentSelection = CardPaymentSelection(id: pending.cardId)
+                        } label: {
+                            Label("Confirmar pago pendiente de \(pending.cardName)", systemImage: "clock.arrow.circlepath")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                                .background(Color.controlListItem, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .tint(.controlWarning)
+                    }
                     cardsPanel
                 }
                 .padding(.horizontal, 18)
@@ -55,6 +84,17 @@ struct CreditCardsScreen: View {
                 .padding(.bottom, 28)
             }
             .scrollIndicators(.hidden)
+        }
+        .onAppear { paymentModel.setSession(userId) }
+        .onChange(of: userId) { _, newUserId in
+            paymentSelection = nil
+            paymentModel.setSession(newUserId)
+        }
+        .sheet(item: $paymentSelection, onDismiss: { paymentModel.clearReceipt() }) { selection in
+            CardPaymentView(model: paymentModel, cardId: selection.id, cards: cards,
+                            accounts: accounts, transactions: transactions, isReady: isPaymentReady)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -163,7 +203,11 @@ struct CreditCardsScreen: View {
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(cardRows) { row in
-                            CreditCardUsageCard(row: row, tint: usageTint(row.usage))
+                            CreditCardUsageCard(row: row, tint: usageTint(row.usage),
+                                               canPay: isPaymentReady && userId != nil && paymentModel.pending == nil) {
+                                paymentModel.clearReceipt()
+                                paymentSelection = CardPaymentSelection(id: row.card.id)
+                            }
                         }
                     }
                 }
@@ -198,25 +242,10 @@ struct CreditCardsScreen: View {
 
         return .controlAccent
     }
+}
 
-    private func cardDebt(_ cardId: String) -> Double {
-        transactions.reduce(0) { debt, transaction in
-            guard transaction.cardId == cardId else {
-                return debt
-            }
-
-            switch transaction.type {
-            case .cardPurchase:
-                return debt + transaction.amount
-            case .cardPayment:
-                return debt - transaction.amount
-            case .expense:
-                return transaction.paymentMethod == .credit ? debt + transaction.amount : debt
-            case .income, .transfer:
-                return debt
-            }
-        }
-    }
+private struct CardPaymentSelection: Identifiable {
+    let id: String
 }
 
 private struct CreditCardUsageRow: Identifiable {
@@ -234,6 +263,8 @@ private struct CreditCardUsageRow: Identifiable {
 private struct CreditCardUsageCard: View {
     let row: CreditCardUsageRow
     let tint: Color
+    let canPay: Bool
+    let onPay: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -281,6 +312,15 @@ private struct CreditCardUsageCard: View {
                     valueColor: tint
                 )
             }
+
+            Button(action: onPay) {
+                Label("Pagar tarjeta", systemImage: "creditcard")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(.controlAccent)
+            .disabled(!canPay)
+            .accessibilityIdentifier("cardPayment.open.\(row.id)")
         }
         .padding(14)
         .background(Color.controlListItem, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

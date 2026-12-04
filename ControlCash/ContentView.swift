@@ -155,7 +155,12 @@ struct ContentView: View {
         NavigationStack {
             CreditCardsScreen(
                 cards: cards,
-                transactions: sortedTransactions
+                transactions: sortedTransactions,
+                accounts: accounts,
+                userId: authViewModel.user?.uid,
+                isPaymentReady: catalogsViewModel.isLoaded && !transactionsViewModel.isLoading &&
+                    catalogsViewModel.errorMessage == nil && transactionsViewModel.errorMessage == nil,
+                paymentErrorMessage: catalogsViewModel.errorMessage ?? transactionsViewModel.errorMessage
             )
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.hidden, for: .navigationBar)
