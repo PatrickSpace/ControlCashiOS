@@ -15,6 +15,7 @@ struct ContentView: View {
     @StateObject private var catalogsViewModel = CatalogsViewModel()
     @StateObject private var transactionsViewModel = TransactionsViewModel()
     @StateObject private var gmailViewModel = GmailViewModel()
+    @StateObject private var gmailPush = GmailPushNotifications.shared
     @StateObject private var quickPaymentModel = QuickPaymentViewModel()
     @State private var quickPaymentRequested = false
     @State private var showsQuickPayment = false
@@ -88,6 +89,12 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { publishBudgetWidget() }
+        }
+        .task(id: scenePhase == .active ? authViewModel.user?.uid : nil) {
+            if scenePhase == .active { await gmailPush.refresh() }
+        }
+        .onChange(of: gmailPush.shouldOpenGmail, initial: true) { _, _ in
+            showGmailFromNotification()
         }
         .onOpenURL { url in
             if QuickPaymentRoute.matches(url) {
@@ -355,6 +362,13 @@ struct ContentView: View {
             gmailViewModel.reset()
         }
         presentRequestedQuickPayment()
+        showGmailFromNotification()
+    }
+
+    private func showGmailFromNotification() {
+        guard gmailPush.shouldOpenGmail, authViewModel.user != nil else { return }
+        gmailPush.shouldOpenGmail = false
+        selectedTab = .emails
     }
 
     private func publishBudgetWidget() {

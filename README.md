@@ -132,9 +132,9 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   -onlyUsePackageVersionsFromResolvedFile build
 ```
 
-La app puede firmarse con un Personal Team porque actualmente no declara el
-entitlement de Push Notifications. El backend conserva su soporte de FCM para
-una futura compilación firmada con Apple Developer Program.
+Las compilaciones para dispositivos usan un perfil de Apple Developer Program
+con Push Notifications. Para configurar APNs y probar la recepción de avisos
+de sincronización de Gmail, consulta [GMAIL_SETUP.md](GMAIL_SETUP.md).
 
 Para ejecutar las pruebas de planificación, consumo y pago rápido, utiliza un
 simulador disponible (`xcrun simctl list devices available`):

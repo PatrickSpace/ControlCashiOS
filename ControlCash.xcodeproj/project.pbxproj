@@ -12,6 +12,7 @@
 		6E15FA922FC7D0000085126B /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA982FC7D0000085126B /* FirebaseFirestore */; };
 		6E15FA932FC7D0000085126B /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA992FC7D0000085126B /* GoogleSignIn */; };
 		6E15FA9A2FC7D0000085126B /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA9B2FC7D0000085126B /* FirebaseFunctions */; };
+		6E15FA9C2FC7D0000085126B /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 6E15FA9D2FC7D0000085126B /* FirebaseMessaging */; };
 		CC0000000000000000000001 /* ControlCashWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000002 /* ControlCashWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -107,6 +108,7 @@
 				6E15FA912FC7D0000085126B /* FirebaseAuth in Frameworks */,
 				6E15FA922FC7D0000085126B /* FirebaseFirestore in Frameworks */,
 				6E15FA9A2FC7D0000085126B /* FirebaseFunctions in Frameworks */,
+				6E15FA9C2FC7D0000085126B /* FirebaseMessaging in Frameworks */,
 				6E15FA932FC7D0000085126B /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -176,6 +178,7 @@
 				6E15FA972FC7D0000085126B /* FirebaseAuth */,
 				6E15FA982FC7D0000085126B /* FirebaseFirestore */,
 				6E15FA9B2FC7D0000085126B /* FirebaseFunctions */,
+				6E15FA9D2FC7D0000085126B /* FirebaseMessaging */,
 				6E15FA992FC7D0000085126B /* GoogleSignIn */,
 			);
 			productName = ControlCash;
@@ -238,6 +241,9 @@
 						CreatedOnToolsVersion = 26.5;
 						SystemCapabilities = {
 							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+							com.apple.Push = {
 								enabled = 1;
 							};
 							com.apple.SignInWithApple = {
@@ -733,6 +739,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 6E15FA942FC7D0000085126B /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFunctions;
+		};
+		6E15FA9D2FC7D0000085126B /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6E15FA942FC7D0000085126B /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

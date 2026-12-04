@@ -49,4 +49,16 @@ final class LocalPaymentNotifications: NSObject, UNUserNotificationCenterDelegat
     ) {
         completionHandler([.banner, .list, .sound])
     }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           response.notification.request.content.userInfo["type"] as? String == GmailPushNotifications.notificationType {
+            Task { @MainActor in GmailPushNotifications.shared.shouldOpenGmail = true }
+        }
+        completionHandler()
+    }
 }

@@ -1,8 +1,11 @@
 import SwiftUI
+import UIKit
 
 struct GmailScreen: View {
+    @Environment(\.openURL) private var openURL
     @ObservedObject var viewModel: GmailViewModel
     @ObservedObject var authViewModel: AuthViewModel
+    @ObservedObject private var gmailPush = GmailPushNotifications.shared
     let accounts: [Account]
     let cards: [CreditCard]
     let categories: [Category]
@@ -133,6 +136,56 @@ struct GmailScreen: View {
                         .font(.caption)
                         .foregroundStyle(Color.controlSuccess)
                 }
+
+                if viewModel.connection.connected || gmailPush.isEnabled || gmailPush.status == .removalFailed {
+                    Divider()
+                    notificationSettings
+                }
+            }
+        }
+    }
+
+    private var notificationSettings: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Notificaciones de sincronización", systemImage: "bell")
+                .font(.headline)
+                .foregroundStyle(.white)
+            Text("Recibe un aviso en este dispositivo cuando termine cada sincronización automática de Gmail.")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.68))
+
+            switch gmailPush.status {
+            case .registered:
+                Label("Activadas en este dispositivo", systemImage: "checkmark.circle")
+                    .foregroundStyle(Color.controlSuccess)
+            case .registering:
+                ProgressView("Registrando el dispositivo…").tint(.white)
+            case .permissionDenied:
+                Button("Permitir notificaciones en Ajustes") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+                .buttonStyle(.bordered)
+            case .failed:
+                Text("No se pudo registrar el dispositivo.")
+                    .foregroundStyle(Color.controlWarning)
+                if gmailPush.isEnabled {
+                    Button("Reintentar registro") { Task { await gmailPush.refresh() } }
+                        .buttonStyle(.bordered)
+                }
+            case .removalFailed:
+                Text("No se pudo dar de baja el dispositivo. Vuelve a intentarlo.")
+                    .foregroundStyle(Color.controlWarning)
+            case .disabled:
+                EmptyView()
+            }
+
+            if gmailPush.isEnabled || gmailPush.status == .removalFailed {
+                Button("Desactivar notificaciones") { Task { await gmailPush.disable() } }
+                    .buttonStyle(.bordered)
+            } else {
+                Button("Activar notificaciones") { Task { await gmailPush.enable() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(gmailPush.status == .registering)
             }
         }
     }

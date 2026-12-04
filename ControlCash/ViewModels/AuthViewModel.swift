@@ -24,6 +24,7 @@ final class AuthViewModel: NSObject, ObservableObject, ASAuthorizationController
     private var appleController: ASAuthorizationController?
 
     private var authStateHandle: AuthStateDidChangeListenerHandle?
+    private var isSigningOut = false
 
     var greeting: String {
         "Hola, \(displayName)"
@@ -185,7 +186,8 @@ final class AuthViewModel: NSObject, ObservableObject, ASAuthorizationController
             guard let data = response.data as? [String: Any], data["deleted"] as? Bool == true else {
                 throw AccountActionError.message("La eliminación no se completó. Inténtalo de nuevo.")
             }
-            signOut()
+            await GmailPushNotifications.shared.prepareForSignOut(user.uid, accountDeleted: true)
+            finishSignOut()
         } catch {
             if !isAuthenticationCancelled(error) {
                 errorMessage = "No se completó la eliminación. Puedes reintentar. " + authenticationMessage(error)
@@ -275,6 +277,16 @@ final class AuthViewModel: NSObject, ObservableObject, ASAuthorizationController
     }
 
     func signOut() {
+        guard let uid = user?.uid, !isSigningOut else { return }
+        isSigningOut = true
+        Task {
+            defer { isSigningOut = false }
+            await GmailPushNotifications.shared.prepareForSignOut(uid)
+            if Auth.auth().currentUser?.uid == uid { finishSignOut() }
+        }
+    }
+
+    private func finishSignOut() {
         do {
             googleAccessToken = nil
             GIDSignIn.sharedInstance.signOut()
