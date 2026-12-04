@@ -22,6 +22,10 @@ final class CatalogsViewModel: ObservableObject {
     private var listeners: [ListenerRegistration] = []
     private var userId: String?
 
+    func hasLoadedBudgetCatalogs(for userID: String) -> Bool {
+        userId == userID && areBudgetsLoaded && areCategoriesLoaded
+    }
+
     func startListening(userId: String) {
         guard self.userId != userId else { return }
 

@@ -137,6 +137,26 @@ struct MonthlyFinance {
     }
 }
 
+extension MonthlyBudgetUsage {
+    init(finance: MonthlyFinance, categories: [Category]) {
+        let categoryNames = Dictionary(categories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let expensesByCategory = Dictionary(grouping: finance.variableExpenses, by: \.categoryId)
+        let rows = finance.budgets.map { budget in
+            let spent = expensesByCategory[budget.categoryId, default: []].reduce(0) { $0 + $1.amount }
+            return BudgetUsageRow(
+                id: budget.id,
+                name: budget.name,
+                categoryName: categoryNames[budget.categoryId] ?? "Sin categoría",
+                amounts: BudgetUsageAmounts(limit: budget.limitAmount, spent: spent)
+            )
+        }
+        self.init(
+            totals: BudgetUsageAmounts(limit: finance.budgetLimit, spent: finance.budgetSpent),
+            rows: rows.sorted { $0.amounts.usage > $1.amounts.usage }
+        )
+    }
+}
+
 enum ExpenseReview {
     static func missingCategory(_ transaction: Transaction, categories: [Category]) -> Bool {
         guard transaction.type.isExpense else { return false }

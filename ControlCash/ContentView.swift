@@ -6,9 +6,11 @@
 //
 
 import SwiftUI
+import Combine
 import FirebaseAuth
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var authViewModel = AuthViewModel()
     @StateObject private var catalogsViewModel = CatalogsViewModel()
     @StateObject private var transactionsViewModel = TransactionsViewModel()
@@ -18,6 +20,12 @@ struct ContentView: View {
     @State private var showsQuickPayment = false
     @State private var editorContext: TransactionEditorContext?
     @State private var transactionToDelete: Transaction?
+    @State private var selectedTab: AppTab = .home
+    @State private var budgetsNavigationID = UUID()
+
+    private enum AppTab: Hashable {
+        case home, transactions, planning, budgets, spending, emails, settings, cards, review, accounts
+    }
 
     private var accounts: [Account] {
         catalogsViewModel.accounts
@@ -43,6 +51,15 @@ struct ContentView: View {
         transactions.sorted { $0.date > $1.date }
     }
 
+    private var budgetWidgetChanges: some Publisher<Void, Never> {
+        Publishers.Merge3(
+            transactionsViewModel.$transactions.map { _ in () },
+            catalogsViewModel.$budgets.map { _ in () },
+            catalogsViewModel.$categories.map { _ in () }
+        )
+        .debounce(for: .milliseconds(200), scheduler: DispatchQueue.main)
+    }
+
     var body: some View {
         Group {
             if authViewModel.isResolvingSession {
@@ -61,11 +78,24 @@ struct ContentView: View {
             handleSessionChange(userId)
         }
         .onChange(of: authViewModel.isResolvingSession) { _, _ in
+            if !authViewModel.isResolvingSession, authViewModel.user == nil {
+                BudgetWidgetSync.setSession(nil)
+            }
             presentRequestedQuickPayment()
         }
+        .onReceive(budgetWidgetChanges) { _ in
+            publishBudgetWidget()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { publishBudgetWidget() }
+        }
         .onOpenURL { url in
-            guard QuickPaymentRoute.matches(url) else { return }
-            openQuickPayment()
+            if QuickPaymentRoute.matches(url) {
+                openQuickPayment()
+            } else if BudgetWidget.matches(url) {
+                budgetsNavigationID = UUID()
+                selectedTab = .budgets
+            }
         }
         .sheet(isPresented: $showsQuickPayment) {
             QuickPaymentView(model: quickPaymentModel, catalogs: catalogsViewModel)
@@ -75,17 +105,17 @@ struct ContentView: View {
     }
 
     private var appTabs: some View {
-        TabView {
-            homeTab
-            transactionsTab
-            planningTab
-            budgetsTab
-            spendingTab
-            emailsTab
-            settingsTab
-            cardsTab
-            reviewTab
-            accountsTab
+        TabView(selection: $selectedTab) {
+            homeTab.tag(AppTab.home)
+            transactionsTab.tag(AppTab.transactions)
+            planningTab.tag(AppTab.planning)
+            budgetsTab.tag(AppTab.budgets)
+            spendingTab.tag(AppTab.spending)
+            emailsTab.tag(AppTab.emails)
+            settingsTab.tag(AppTab.settings)
+            cardsTab.tag(AppTab.cards)
+            reviewTab.tag(AppTab.review)
+            accountsTab.tag(AppTab.accounts)
         }
         .tint(.controlAccent)
         .sheet(item: $editorContext, onDismiss: presentRequestedQuickPayment) { context in
@@ -199,6 +229,7 @@ struct ContentView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.hidden, for: .navigationBar)
         }
+        .id(budgetsNavigationID)
         .tabItem {
             Label("Presupuestos", systemImage: "chart.pie")
         }
@@ -311,6 +342,9 @@ struct ContentView: View {
     private func handleSessionChange(_ userId: String?) {
         showsQuickPayment = false
         quickPaymentModel.setSession(userId)
+        if userId != nil || !authViewModel.isResolvingSession {
+            BudgetWidgetSync.setSession(userId)
+        }
         if let userId {
             transactionsViewModel.startListening(userId: userId)
             catalogsViewModel.startListening(userId: userId)
@@ -321,6 +355,13 @@ struct ContentView: View {
             gmailViewModel.reset()
         }
         presentRequestedQuickPayment()
+    }
+
+    private func publishBudgetWidget() {
+        guard let userID = authViewModel.user?.uid,
+              transactionsViewModel.hasLoadedTransactions(for: userID),
+              catalogsViewModel.hasLoadedBudgetCatalogs(for: userID) else { return }
+        BudgetWidgetSync.publish(userID: userID, transactions: sortedTransactions, budgets: budgets, categories: categories)
     }
 
     private func openQuickPayment() {

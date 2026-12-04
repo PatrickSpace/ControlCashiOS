@@ -89,6 +89,61 @@ final class FinancialPlanningTests: XCTestCase {
         XCTAssertEqual(nextYear.budgetSpent, 0)
     }
 
+    func testBudgetUsageDetailAndSummaryUseTheSameActiveBudgets() {
+        let transactions = [
+            transaction("food", amount: 120, category: "food"),
+            transaction("bus", type: .cardPurchase, amount: 25, category: "bus"),
+            transaction("fixed", amount: 200, category: "bus", recurring: true),
+            transaction("inactive", amount: 100, category: "inactive"),
+            transaction("other-month", amount: 100, category: "food", date: "2026-10-31")
+        ]
+        let budgets = [budget("bus", limit: 100), budget("food", limit: 100),
+                       budget("inactive", limit: 200, active: false)]
+        let categories = [Category(id: "food", data: ["name": "Comida", "type": "expense"])!]
+        let finance = MonthlyFinance(transactions: transactions, budgets: budgets, month: 11, year: 2026)
+
+        let report = MonthlyBudgetUsage(finance: finance, categories: categories)
+
+        XCTAssertEqual(report.totals, BudgetUsageAmounts(limit: 200, spent: 145))
+        XCTAssertEqual(report.totals.remaining, 55)
+        XCTAssertEqual(report.rows.map(\.id), ["food", "bus"])
+        XCTAssertEqual(report.rows.map(\.categoryName), ["Comida", "Sin categoría"])
+        XCTAssertTrue(report.rows[0].amounts.isExceeded)
+        XCTAssertEqual(report.rows[0].amounts.usage, 120)
+        XCTAssertEqual(report.rows[0].amounts.progress, 100)
+        XCTAssertFalse(BudgetUsageAmounts(limit: 0.30, spent: 0.10 + 0.20).isExceeded)
+    }
+
+    func testBudgetWidgetSnapshotUsesCalendarMonthAndClearsWhenTheAccountChanges() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Lima"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 23)))
+        let nextMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: now)?.end)
+        let later = try XCTUnwrap(calendar.dateInterval(of: .month, for: nextMonth)?.end)
+        let december = MonthlyBudgetUsage(totals: BudgetUsageAmounts(limit: 100, spent: 120), rows: [])
+        let january = MonthlyBudgetUsage(totals: BudgetUsageAmounts(limit: 100, spent: 10), rows: [])
+        let snapshot = BudgetWidgetSnapshot(userID: "first", periods: [
+            .init(month: .init(date: now, calendar: calendar), usage: december),
+            .init(month: .init(date: nextMonth, calendar: calendar), usage: january)
+        ])
+        let container = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: container) }
+        let store = BudgetWidgetStore(containerURL: container)
+
+        XCTAssertTrue(try store.save(snapshot))
+        XCTAssertFalse(try store.save(snapshot))
+        XCTAssertFalse(try store.clear(unlessOwnedBy: "first"))
+        let saved = try XCTUnwrap(store.load())
+        XCTAssertEqual(saved.usage(for: now, calendar: calendar), december)
+        XCTAssertEqual(saved.usage(for: nextMonth, calendar: calendar), january)
+        XCTAssertNil(saved.usage(for: later, calendar: calendar))
+        XCTAssertTrue(try store.clear(unlessOwnedBy: "second"))
+        XCTAssertNil(store.load())
+        XCTAssertTrue(try store.save(snapshot))
+        XCTAssertTrue(try store.clear(unlessOwnedBy: nil))
+        XCTAssertNil(store.load())
+    }
+
     func testLegacyCopiesUseLatestConfigurationWithoutDoubleCountingOrRevivingInactiveCopy() {
         let old = budget("old", category: "food", limit: 100, month: 1, updated: 1)
         let latest = budget("latest", category: "food", limit: 300, updated: 2)

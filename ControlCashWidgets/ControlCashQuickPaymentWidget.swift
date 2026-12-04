@@ -76,7 +76,6 @@ struct QuickPaymentWidgetView: View {
     }
 }
 
-@main
 struct ControlCashQuickPaymentWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: QuickPaymentRoute.widgetKind, provider: QuickPaymentProvider()) { _ in

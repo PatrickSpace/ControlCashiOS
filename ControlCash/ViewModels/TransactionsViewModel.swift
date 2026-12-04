@@ -7,9 +7,14 @@ final class TransactionsViewModel: ObservableObject {
     @Published var transactions: [Transaction] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
+    private var areTransactionsLoaded = false
 
     private var listener: ListenerRegistration?
     private var userId: String?
+
+    func hasLoadedTransactions(for userID: String) -> Bool {
+        userId == userID && areTransactionsLoaded
+    }
 
     func startListening(userId: String) {
         guard self.userId != userId else { return }
@@ -34,6 +39,7 @@ final class TransactionsViewModel: ObservableObject {
                     self.transactions = snapshot?.documents.compactMap { document in
                         Transaction(id: document.documentID, data: document.data())
                     } ?? []
+                    self.areTransactionsLoaded = true
                 }
             }
     }
@@ -42,6 +48,7 @@ final class TransactionsViewModel: ObservableObject {
         listener?.remove()
         listener = nil
         userId = nil
+        areTransactionsLoaded = false
         transactions = []
         isLoading = false
     }

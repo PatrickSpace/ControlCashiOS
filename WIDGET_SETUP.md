@@ -1,6 +1,29 @@
-# Widget de pago rápido
+# Widgets de ControlCash
 
-## Uso
+## Presupuestos
+
+Desde la pantalla de inicio del iPhone, mantén pulsado y selecciona
+**Editar → Añadir widget → ControlCash**.
+
+- **Resumen de presupuestos** (pequeño o mediano) muestra el límite total,
+  cuánto has consumido y el monto disponible o excedido.
+- **Consumo por presupuesto** (mediano o grande) muestra el límite, consumo,
+  saldo y porcentaje de cada presupuesto. Usa las flechas para ver más
+  presupuestos. Toca el resto del widget para abrir Presupuestos en la app.
+
+Ambos usan el mes actual y los mismos cálculos que Presupuestos en la app.
+ControlCash guarda los totales en el App Group `group.boxell.Control-Cash`
+cuando recibe datos. Abre la app después de instalarla o para sincronizar
+movimientos recibidos mientras estaba suspendida. Al cerrar sesión se elimina
+la copia compartida de los importes.
+
+Para instalar en un iPhone desde Xcode, los targets `ControlCash` y
+`ControlCashWidgets` deben estar firmados con el mismo equipo y tener
+habilitado el mismo App Group en **Signing & Capabilities**.
+
+## Pago rápido
+
+### Uso
 
 1. Abre ControlCash e inicia sesión.
 2. En **Configuración → Widget de pagos**, elige una tarjeta activa. La selección
@@ -15,7 +38,7 @@ La tarjeta ya está seleccionada; puede cambiarse antes de registrar. La fecha s
 toma al pulsar Registrar, según la zona horaria del iPhone. La categoría es obligatoria
 y el desplegable muestra únicamente las categorías de gasto activas.
 
-## Comportamiento de iOS
+### Comportamiento de iOS
 
 WidgetKit no admite campos de texto ni teclado en la pantalla de inicio. El widget
 abre directamente una pantalla breve de la app mediante `controlcash://quick-payment`.
@@ -23,12 +46,11 @@ El importe, la descripción y la categoría se introducen allí. La tarjeta pred
 en la app, no en «Editar widget». El widget no muestra datos financieros privados
 ni el último pago en la pantalla de inicio.
 
-Esta implementación no usa App Groups, acceso al llavero compartido ni APNs.
-La extensión solo contiene WidgetKit, la ruta y los colores compartidos. Firebase
-y la sesión permanecen en la app. Usa márgenes de WidgetKit, fondo de contenedor,
-SF Symbols, tipografía adaptable, etiquetas VoiceOver y representación tintada.
+Firebase y la sesión permanecen en la app. El widget de Pago rápido usa
+márgenes de WidgetKit, fondo de contenedor, SF Symbols, tipografía adaptable,
+etiquetas VoiceOver y representación tintada.
 
-## Guardado y notificación
+### Guardado y notificación
 
 - Se crea `users/{uid}/transactions/{UUID}` con `type: expense`,
   `paymentMethod: credit`, tarjeta, moneda, importe, descripción, `categoryId`, fecha y

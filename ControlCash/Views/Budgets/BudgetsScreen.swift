@@ -6,58 +6,38 @@ struct BudgetsScreen: View {
     let categories: [Category]
     @ObservedObject var catalogs: CatalogsViewModel
 
-    private var currentMonth: Int {
-        Calendar.current.component(.month, from: Date())
+    @State private var selectedMonth = Calendar(identifier: .gregorian).component(.month, from: Date())
+    @State private var selectedYear = Calendar(identifier: .gregorian).component(.year, from: Date())
+
+    private static let monthNames: [String] = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "es_PE")
+        return formatter.monthSymbols.map { $0.capitalized }
+    }()
+
+    private var years: [Int] {
+        let currentYear = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let transactionYears = transactions.compactMap { Int($0.date.prefix(4)) }
+        let earliest = min(transactionYears.min() ?? currentYear, currentYear, selectedYear)
+        let latest = max(transactionYears.max() ?? currentYear, currentYear, selectedYear)
+        return Array(earliest...latest).reversed()
     }
 
-    private var currentYear: Int {
-        Calendar.current.component(.year, from: Date())
-    }
-
-    private var finance: MonthlyFinance {
-        MonthlyFinance(transactions: transactions, budgets: budgets, month: currentMonth, year: currentYear)
-    }
-
-    private var budgetRows: [BudgetUsageRow] {
-        finance.budgets
-            .map { budget in
-                let spent = finance.spent(categoryId: budget.categoryId)
-                let usage = budget.limitAmount > 0 ? (spent / budget.limitAmount) * 100 : 0
-
-                return BudgetUsageRow(
-                    budget: budget,
-                    categoryName: categoryName(for: budget.categoryId),
-                    spent: spent,
-                    remaining: budget.limitAmount - spent,
-                    usage: usage
-                )
-            }
-            .sorted { $0.usage > $1.usage }
-    }
-
-    private var totalLimit: Double {
-        budgetRows.reduce(0) { $0 + $1.budget.limitAmount }
-    }
-
-    private var totalSpent: Double {
-        finance.budgetSpent
-    }
-
-    private var totalRemaining: Double {
-        totalLimit - totalSpent
-    }
-
-    private var totalUsage: Double {
-        totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0
+    private var periodLabel: String {
+        "\(Self.monthNames[selectedMonth - 1]) de \(selectedYear)"
     }
 
     var body: some View {
+        let finance = MonthlyFinance(transactions: transactions, budgets: budgets, month: selectedMonth, year: selectedYear)
+        let report = MonthlyBudgetUsage(finance: finance, categories: categories)
+
         ZStack {
             ControlCashBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    header
+                    header(budgetCount: report.rows.count)
+                    periodFilter
                     NavigationLink {
                         BudgetsSettingsScreen(viewModel: catalogs)
                     } label: {
@@ -72,9 +52,9 @@ struct BudgetsScreen: View {
                     }
                     Text("El consumo presupuestario incluye gastos no recurrentes. Los gastos fijos se reservan en Planificación.")
                         .font(.footnote).foregroundStyle(.white.opacity(0.7))
-                    metricsGrid
-                    totalUsagePanel
-                    budgetsPanel
+                    metricsGrid(totals: report.totals, budgetCount: report.rows.count)
+                    totalUsagePanel(report.totals)
+                    budgetsPanel(report.rows)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 18)
@@ -84,7 +64,7 @@ struct BudgetsScreen: View {
         }
     }
 
-    private var header: some View {
+    private func header(budgetCount: Int) -> some View {
         HStack(spacing: 14) {
             RoundedIcon(systemName: "chart.pie", color: .controlAccent, size: 48)
 
@@ -93,7 +73,7 @@ struct BudgetsScreen: View {
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(.white)
 
-                Text("\(budgetRows.count) presupuestos activos")
+                Text("\(budgetCount) presupuestos activos")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.72))
             }
@@ -102,12 +82,44 @@ struct BudgetsScreen: View {
         }
     }
 
-    private var metricsGrid: some View {
+    private var periodFilter: some View {
+        ControlPanel {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Periodo", systemImage: "calendar")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+
+                HStack {
+                    Picker("Mes", selection: $selectedMonth) {
+                        ForEach(Self.monthNames.indices, id: \.self) { index in
+                            Text(Self.monthNames[index]).tag(index + 1)
+                        }
+                    }
+                    .accessibilityLabel("Mes del presupuesto")
+
+                    Spacer(minLength: 0)
+
+                    Picker("Año", selection: $selectedYear) {
+                        ForEach(years, id: \.self) { year in
+                            Text(String(year)).tag(year)
+                        }
+                    }
+                    .accessibilityLabel("Año del presupuesto")
+                }
+                .pickerStyle(.menu)
+                .tint(.white)
+                .padding(6)
+                .background(Color.controlField, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+    }
+
+    private func metricsGrid(totals: BudgetUsageAmounts, budgetCount: Int) -> some View {
         VStack(spacing: 12) {
             SummaryMetricCard(
                 title: "Presupuesto total",
-                value: MoneyFormatter.string(totalLimit),
-                caption: "\(budgetRows.count) categorías presupuestadas",
+                value: MoneyFormatter.string(totals.limit),
+                caption: "\(budgetCount) categorías presupuestadas",
                 systemName: "target",
                 tint: .controlAccent
             )
@@ -115,35 +127,35 @@ struct BudgetsScreen: View {
             HStack(spacing: 12) {
                 SummaryMetricCard(
                     title: "Consumido",
-                    value: MoneyFormatter.string(totalSpent),
-                    caption: "\(Int(totalUsage.rounded()))% usado",
+                    value: MoneyFormatter.string(totals.spent),
+                    caption: "\(totals.percentage) usado",
                     systemName: "cart",
-                    tint: usageTint(totalUsage)
+                    tint: .budgetUsageTint(totals.usage)
                 )
 
                 SummaryMetricCard(
-                    title: totalRemaining >= 0 ? "Restante" : "Excedido",
-                    value: MoneyFormatter.string(abs(totalRemaining)),
-                    caption: "Mes actual",
-                    systemName: totalRemaining >= 0 ? "checkmark.circle" : "exclamationmark.triangle",
-                    tint: totalRemaining >= 0 ? .controlSuccess : .controlDanger
+                    title: totals.isExceeded ? "Excedido" : "Restante",
+                    value: MoneyFormatter.string(abs(totals.remaining)),
+                    caption: periodLabel,
+                    systemName: totals.isExceeded ? "exclamationmark.triangle" : "checkmark.circle",
+                    tint: totals.isExceeded ? .controlDanger : .controlSuccess
                 )
             }
         }
     }
 
-    private var totalUsagePanel: some View {
+    private func totalUsagePanel(_ totals: BudgetUsageAmounts) -> some View {
         ControlPanel {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    RoundedIcon(systemName: "chart.line.uptrend.xyaxis", color: usageTint(totalUsage), size: 42)
+                    RoundedIcon(systemName: "chart.line.uptrend.xyaxis", color: .budgetUsageTint(totals.usage), size: 42)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Consumo de presupuestos del mes")
                             .font(.headline)
                             .foregroundStyle(.white)
 
-                        Text("\(MoneyFormatter.string(totalSpent)) de \(MoneyFormatter.string(totalLimit))")
+                        Text("\(MoneyFormatter.string(totals.spent)) de \(MoneyFormatter.string(totals.limit))")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.68))
                     }
@@ -151,13 +163,13 @@ struct BudgetsScreen: View {
                     Spacer()
                 }
 
-                ProgressView(value: min(totalUsage, 100), total: 100)
-                    .tint(usageTint(totalUsage))
+                ProgressView(value: totals.progress, total: 100)
+                    .tint(.budgetUsageTint(totals.usage))
 
                 HStack {
-                    Label(statusText, systemImage: totalRemaining >= 0 ? "checkmark.circle" : "exclamationmark.triangle")
+                    Label(statusText(for: totals), systemImage: totals.isExceeded ? "exclamationmark.triangle" : "checkmark.circle")
                     Spacer()
-                    Text("\(Int(totalUsage.rounded()))%")
+                    Text(totals.percentage)
                 }
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.white.opacity(0.72))
@@ -165,7 +177,7 @@ struct BudgetsScreen: View {
         }
     }
 
-    private var budgetsPanel: some View {
+    private func budgetsPanel(_ rows: [BudgetUsageRow]) -> some View {
         ControlPanel {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
@@ -184,12 +196,12 @@ struct BudgetsScreen: View {
                     Spacer()
                 }
 
-                if budgetRows.isEmpty {
+                if rows.isEmpty {
                     emptyState
                 } else {
                     LazyVStack(spacing: 12) {
-                        ForEach(budgetRows) { row in
-                            BudgetUsageCard(row: row, tint: usageTint(row.usage))
+                        ForEach(rows) { row in
+                            BudgetUsageCard(row: row)
                         }
                     }
                 }
@@ -213,62 +225,35 @@ struct BudgetsScreen: View {
         .background(Color.controlListItem, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private var statusText: String {
-        if totalRemaining < 0 {
+    private func statusText(for totals: BudgetUsageAmounts) -> String {
+        if totals.isExceeded {
             return "Presupuesto mensual excedido"
         }
 
-        if totalUsage >= 90 {
+        if totals.usage >= 90 {
             return "Cerca del límite mensual"
         }
 
-        if totalUsage >= 70 {
-            return "Gasta con cuidado"
+        if totals.usage >= 70 {
+            return "Consumo elevado"
         }
 
-        return "Todavía hay margen este mes"
-    }
-
-    private func usageTint(_ usage: Double) -> Color {
-        if usage >= 90 {
-            return .controlDanger
-        }
-
-        if usage >= 70 {
-            return .controlWarning
-        }
-
-        return .controlAccent
-    }
-
-    private func categoryName(for id: String) -> String {
-        categories.first { $0.id == id }?.name ?? "Sin categoría"
-    }
-}
-
-private struct BudgetUsageRow: Identifiable {
-    let budget: Budget
-    let categoryName: String
-    let spent: Double
-    let remaining: Double
-    let usage: Double
-
-    var id: String {
-        budget.id
+        return "Hay margen en el presupuesto"
     }
 }
 
 private struct BudgetUsageCard: View {
     let row: BudgetUsageRow
-    let tint: Color
+    private var tint: Color { .budgetUsageTint(row.amounts.usage) }
 
     var body: some View {
+        let amounts = row.amounts
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
-                RoundedIcon(systemName: row.remaining >= 0 ? "target" : "exclamationmark.triangle", color: tint, size: 40)
+                RoundedIcon(systemName: amounts.isExceeded ? "exclamationmark.triangle" : "target", color: tint, size: 40)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(row.budget.name)
+                    Text(row.name)
                         .font(.headline)
                         .foregroundStyle(.white)
 
@@ -279,33 +264,33 @@ private struct BudgetUsageCard: View {
 
                 Spacer()
 
-                Text("\(Int(row.usage.rounded()))%")
+                Text(amounts.percentage)
                     .font(.headline.weight(.bold))
                     .foregroundStyle(tint)
             }
 
-            ProgressView(value: min(row.usage, 100), total: 100)
+            ProgressView(value: amounts.progress, total: 100)
                 .tint(tint)
 
             VStack(spacing: 10) {
                 BudgetAmountRow(
                     title: "Límite",
-                    value: MoneyFormatter.string(row.budget.limitAmount),
+                    value: MoneyFormatter.string(amounts.limit),
                     systemName: "target"
                 )
 
                 BudgetAmountRow(
                     title: "Consumido",
-                    value: MoneyFormatter.string(row.spent),
+                    value: MoneyFormatter.string(amounts.spent),
                     systemName: "cart",
                     valueColor: tint
                 )
 
                 BudgetAmountRow(
-                    title: row.remaining >= 0 ? "Restante" : "Excedido",
-                    value: MoneyFormatter.string(abs(row.remaining)),
-                    systemName: row.remaining >= 0 ? "checkmark.circle" : "exclamationmark.triangle",
-                    valueColor: row.remaining >= 0 ? .controlSuccess : .controlDanger
+                    title: amounts.isExceeded ? "Excedido" : "Restante",
+                    value: MoneyFormatter.string(abs(amounts.remaining)),
+                    systemName: amounts.isExceeded ? "exclamationmark.triangle" : "checkmark.circle",
+                    valueColor: amounts.isExceeded ? .controlDanger : .controlSuccess
                 )
             }
         }
