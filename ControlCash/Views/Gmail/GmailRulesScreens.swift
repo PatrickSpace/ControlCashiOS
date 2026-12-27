@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseFunctions
 
 struct GmailFilterRulesScreen: View {
     let accounts: [Account]
@@ -306,13 +307,47 @@ struct GmailCategoryRulesScreen: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     private let service = GmailService()
+    @State private var aiSettings: GmailAiConsentSettings?
+    @State private var aiBusy = false
+    @State private var aiError: String?
 
     var body: some View {
         List {
             Section {
-                Text("La primera coincidencia asigna una categoría. Si ninguna coincide, selecciona la categoría manualmente.")
+                Text("Las reglas tienen prioridad. La IA es opcional; también puedes seleccionar una categoría manualmente.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Categorización con IA") {
+                Text("Si no coincide ninguna regla, ControlCash puede enviar a OpenAI el nombre del comercio y las etiquetas de tus categorías de gasto para sugerir una categoría. No se envían importes, tarjetas, cuentas, fechas, correos completos ni identificadores. También se aplica en la sincronización programada. Los resultados dudosos requieren revisión. OpenAI puede conservar registros de seguridad hasta 30 días, salvo excepciones aplicables.")
+                    .font(.footnote)
+                if let aiError {
+                    Text(aiError).font(.footnote).foregroundStyle(.orange)
+                }
+                if aiBusy {
+                    ProgressView()
+                } else if let settings = aiSettings {
+                    Text(settings.available ? "Servicio disponible" : "Servicio todavía no disponible")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if settings.enabled {
+                        Button("Retirar consentimiento", role: .destructive) {
+                            Task { await saveAiConsent(false, version: settings.version) }
+                        }
+                    } else if settings.available && settings.connected && settings.version == "2026-12-v1" {
+                        Button("Acepto compartir estos datos con OpenAI") {
+                            Task { await saveAiConsent(true, version: "2026-12-v1") }
+                        }
+                    } else if settings.version != "2026-12-v1" {
+                        Text("Actualiza la app para revisar el consentimiento vigente.")
+                            .font(.caption)
+                    } else if !settings.connected {
+                        Text("Conecta Gmail desde Correos primero.")
+                            .font(.caption)
+                    }
+                } else {
+                    Button("Comprobar disponibilidad") { Task { await loadAiSettings() } }
+                }
             }
 
             Section("Reglas") {
@@ -348,12 +383,53 @@ struct GmailCategoryRulesScreen: View {
                 } label: { Image(systemName: "plus") }
             }
         }
-        .task { await loadRules() }
+        .task {
+            await loadRules()
+            await loadAiSettings()
+        }
         .sheet(item: $draft) { rule in
             GmailCategoryRuleEditor(rule: rule, categories: categories) { savedRule in
                 try await service.saveCategoryRule(savedRule)
                 await loadRules()
             }
+        }
+    }
+
+    @MainActor private func loadAiSettings() async {
+        aiBusy = true
+        aiError = nil
+        defer { aiBusy = false }
+        do {
+            let result = try await Functions.functions(region: AppConfiguration.functionsRegion)
+                .httpsCallable("getGmailAiSettings").call()
+            guard let value = result.data as? [String: Any],
+                  let available = value["available"] as? Bool,
+                  let connected = value["connected"] as? Bool,
+                  let enabled = value["enabled"] as? Bool,
+                  let version = value["version"] as? String else {
+                aiSettings = nil
+                aiError = "No se pudo verificar el estado de la IA."
+                return
+            }
+            aiSettings = GmailAiConsentSettings(available: available, connected: connected,
+                                               enabled: enabled, version: version)
+        } catch {
+            aiSettings = nil
+            aiError = "No se pudo verificar el estado de la IA. Inténtalo más tarde."
+        }
+    }
+
+    @MainActor private func saveAiConsent(_ enabled: Bool, version: String) async {
+        aiBusy = true
+        aiError = nil
+        defer { aiBusy = false }
+        do {
+            _ = try await Functions.functions(region: AppConfiguration.functionsRegion)
+                .httpsCallable("setGmailAiConsent")
+                .call(["enabled": enabled, "version": version])
+            await loadAiSettings()
+        } catch {
+            aiError = "No se pudo guardar tu elección. Vuelve a intentarlo."
         }
     }
 
@@ -402,6 +478,13 @@ struct GmailCategoryRulesScreen: View {
             }
         }
     }
+}
+
+private struct GmailAiConsentSettings {
+    let available: Bool
+    let connected: Bool
+    let enabled: Bool
+    let version: String
 }
 
 private struct GmailCategoryRuleEditor: View {
